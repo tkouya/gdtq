@@ -8,6 +8,7 @@
 
 // common.cu
 #include "dtq_proved.h"
+#include "dtq_divsqrt.h"
 #include "inline.cuh" 		//basic functions used by both gdd_real and gqd_real
 #include "common.cuh"
 

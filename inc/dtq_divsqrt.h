@@ -29,6 +29,16 @@
 # include <cmath>
 #endif
 
+#ifndef DTQ_PV_UNROLL
+# if defined(__CUDACC__) || defined(__clang__)
+#  define DTQ_PV_UNROLL _Pragma("unroll")
+# elif defined(__GNUC__)
+#  define DTQ_PV_UNROLL _Pragma("GCC unroll 8")
+# else
+#  define DTQ_PV_UNROLL
+# endif
+#endif
+
 namespace dtq_proved {
 
 #if defined(__CUDACC__)
@@ -61,8 +71,12 @@ template <class T> struct ds_ops<T, 4> {
 
 /* renorm_kp1 (DivRenorm.v): K bottom-up TwoSum sweeps over K+1 words, keep the first K */
 template <class T, int K> DTQ_PV_INLINE void renorm_kp1(T *v, T *z) {
-  for (int p = 0; p < K; p++)
+  DTQ_PV_UNROLL
+  for (int p = 0; p < K; p++) {
+    DTQ_PV_UNROLL
     for (int i = K - 1; i >= 0; i--) { T e; v[i] = two_sum<T>(v[i], v[i + 1], e); v[i + 1] = e; }
+  }
+  DTQ_PV_UNROLL
   for (int i = 0; i < K; i++) z[i] = v[i];
 }
 

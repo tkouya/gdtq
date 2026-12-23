@@ -833,9 +833,11 @@ gqd_real fma_div(const gqd_real &a, const gqd_real &b)
 
 	q4 = r.x / b.x;
 
-	renorm(q0, q1, q2, q3, q4);
-
-	return make_qd(q0, q1, q2, q3);
+	/* branch-free renormalisation (4 TwoSum sweeps): exactly the division proved in
+	   rocq/DivQW.v (310 u^4, output premise H) */
+	double q[5] = {q0, q1, q2, q3, q4}, z[4];
+	dtq_proved::renorm_kp1<double, 4>(q, z);
+	return make_qd(z[0], z[1], z[2], z[3]);
 }
 
 __device__

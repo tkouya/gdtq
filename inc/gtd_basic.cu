@@ -517,7 +517,11 @@ gtd_real fma_div(const gtd_real &a, const gtd_real &b)
 
 	q3 = r.x / b.x;
 
-	return make_td_renorm(q0, q1, q2, q3);
+	/* branch-free renormalisation (3 TwoSum sweeps): exactly the division proved in
+	   rocq/DivTW.v (77 u^3, output premise H) */
+	double q[4] = {q0, q1, q2, q3}, z[3];
+	dtq_proved::renorm_kp1<double, 3>(q, z);
+	return make_td(z[0], z[1], z[2]);
 }
 
 __device__

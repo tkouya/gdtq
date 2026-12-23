@@ -64,33 +64,43 @@ template <> struct cst<3> { static constexpr int add = 48,  mul = 36;  };
 template <> struct cst<4> { static constexpr int add = 770, mul = 116; };
 
 template <class T> DTQ_PV_INLINE bool finite_(T x) { return (x - x) == T(0); }   /* false for Inf and NaN */
-template <class T> DTQ_PV_INLINE T abs_(T x) { return x < T(0) ? -x : x; }
+DTQ_PV_INLINE double abs_(double x) { return fabs(x); }
+DTQ_PV_INLINE float abs_(float x) { return fabsf(x); }
 
-/* the next float above x, for x >= 0 (Inf and NaN are returned unchanged) */
-DTQ_PV_INLINE double next_up(double x) {
-  if (!(x < (double)INFINITY)) return x;
-  if (x == 0.0) return 0x1p-1074;
-  unsigned long long b; memcpy(&b, &x, sizeof b); b++; memcpy(&x, &b, sizeof b); return x;
+/* the next float above x when inc is true, for x >= 0 (Inf and NaN are returned
+   unchanged).  Branch-free: the bit pattern of a nonnegative float is monotone,
+   +0 -> min subnormal, max finite -> Inf. */
+DTQ_PV_INLINE double up_if(double x, bool inc) {
+  unsigned long long b; memcpy(&b, &x, sizeof b);
+  b += (unsigned long long)(inc & (x < (double)INFINITY)); memcpy(&x, &b, sizeof b); return x;
 }
-DTQ_PV_INLINE float next_up(float x) {
-  if (!(x < (float)INFINITY)) return x;
-  if (x == 0.0f) return 0x1p-149f;
-  unsigned int b; memcpy(&b, &x, sizeof b); b++; memcpy(&x, &b, sizeof b); return x;
+DTQ_PV_INLINE float up_if(float x, bool inc) {
+  unsigned int b; memcpy(&b, &x, sizeof b);
+  b += (unsigned int)(inc & (x < (float)INFINITY)); memcpy(&x, &b, sizeof b); return x;
 }
+template <class T> DTQ_PV_INLINE T next_up(T x) { return up_if(x, true); }
 
-/* RU for nonnegative operands: exact when the error is representable, otherwise the
-   next float above the rounded-to-nearest result (always an upper bound). */
+/* Upper bounds of RU(a+b), RU(a*b) for nonnegative a, b.
+   Default: the next float above the rounded-to-nearest result, always (succ(RN(x)) >= x
+   for every x >= 0, subnormals included, so no underflow test is needed); this costs
+   one ulp of the radius (relative 2^-53 / 2^-24) per step and has no branches.
+   -DDTQ_BALL_TIGHT_RU: exact when the error term is zero (TwoSum / FMA error test). */
+#ifndef DTQ_BALL_TIGHT_RU
+template <class T> DTQ_PV_INLINE T ru_add(T a, T b) { return next_up(a + b); }
+template <class T> DTQ_PV_INLINE T ru_mul(T a, T b) { return next_up(dtq_proved::pv_mul(a, b)); }
+#else
 template <class T> DTQ_PV_INLINE T ru_add(T a, T b) {
   T e;
   const T s = dtq_proved::two_sum<T>(a, b, e);
-  return (e > T(0)) ? next_up(s) : s;
+  return up_if(s, e > T(0));
 }
 template <class T> DTQ_PV_INLINE T ru_mul(T a, T b) {
-  T q = dtq_proved::pv_mul(a, b);
-  if (abs_(q) < base<T>::tiny()) return next_up(q);   /* possible underflow: be safe */
-  T e = DTQ_PV_FMA(a, b, -q);
-  return (e > T(0)) ? next_up(q) : q;
+  const T q = dtq_proved::pv_mul(a, b);
+  const T e = DTQ_PV_FMA(a, b, -q);
+  /* |q| < tiny: possible underflow, so always step up */
+  return up_if(q, (e > T(0)) | (q < base<T>::tiny()));
 }
+#endif
 
 
 /* a_x >= |m_x| */

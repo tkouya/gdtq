@@ -825,8 +825,9 @@ gqs_real fma_div(const gqs_real &a, const gqs_real &b)
 
 	q3 = r.x / b.x;
 
-	/* branch-free renormalisation: 3 bottom-up TwoSum sweeps over (q0..q3) */
-	for (int p = 0; p < 3; p++) {
+	/* branch-free renormalisation: 4 bottom-up TwoSum sweeps over (q0..q3) = renorm_kp1 4 of
+	   (q0,..,q3,0); proved in bf_lean/rocq/DivQWS.v (437 u^4, output premise H, ties to even) */
+	for (int p = 0; p < 4; p++) {
 		q2 = two_sum(q2, q3, q3);
 		q1 = two_sum(q1, q2, q2);
 		q0 = two_sum(q0, q1, q1);

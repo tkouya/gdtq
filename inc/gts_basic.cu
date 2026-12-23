@@ -510,8 +510,9 @@ gts_real fma_div(const gts_real &a, const gts_real &b)
 
 	q2 = r.x / b.x;
 
-	/* branch-free renormalisation: 2 bottom-up TwoSum sweeps over (q0,q1,q2) */
-	for (int p = 0; p < 2; p++) {
+	/* branch-free renormalisation: 3 bottom-up TwoSum sweeps over (q0,q1,q2) = renorm_kp1 3 of
+	   (q0,q1,q2,0); proved in bf_lean/rocq/DivTWS.v (114 u^3, output premise H) */
+	for (int p = 0; p < 3; p++) {
 		q1 = two_sum(q1, q2, q2);
 		q0 = two_sum(q0, q1, q1);
 	}

@@ -4,7 +4,7 @@
  * (inc/dtq_proved.h, generated from the Rocq definitions; identical to dtq's
  * include/qd/dtq_proved.h).  For all six classes and for operator+, fast_add,
  * operator-, operator* and operator/ (gtd/gqd: dtq_divsqrt.h divk; gts/gqs: K digits by the
- * class FMA of ref_float_fma.h + K-1 TwoSum sweeps), on random normalized inputs (|a_{i+1}| <= ulp(a_i)/2) with
+ * class FMA of ref_float_fma.h + renorm_kp1 K of (q, 0)), on random normalized inputs (|a_{i+1}| <= ulp(a_i)/2) with
  * heavy cancellation.  Exit code 0 iff no difference.
  *
  * build: nvcc -arch=sm_XX -Xcompiler -ffp-contract=off -I../inc addmul_kernel.cu -o addmul
@@ -54,9 +54,10 @@ template <class T, int K> static void host_op(const T *a, const T *b, T *z, int 
         for (int i = 0; i < 3; i++) { q[i] = r[0] / B[0]; if (i < 2) r = reff::tw_fma(B, -q[i], r); } }
       else { reff::qs_real A(a[0], a[1], a[2], a[3]), B(b[0], b[1], b[2], b[3]), r = A;
         for (int i = 0; i < 4; i++) { q[i] = r[0] / B[0]; if (i < 3) r = reff::qw_fma(B, -q[i], r); } }
-      for (int p = 0; p < K - 1; p++)
-        for (int i = K - 2; i >= 0; i--) { T e; q[i] = dtq_proved::two_sum<T>(q[i], q[i + 1], e); q[i + 1] = e; }
-      for (int i = 0; i < K; i++) z[i] = q[i];
+      T v[K + 1];                   /* rocq/DivTWS.v, DivQWS.v: renorm_kp1 K [q_0; ...; q_{K-1}; 0] */
+      for (int i = 0; i < K; i++) v[i] = q[i];
+      v[K] = 0;
+      dtq_proved::renorm_kp1<T, K>(v, z);
     }
     break;
   }

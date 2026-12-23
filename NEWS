@@ -1,4 +1,8 @@
 Changes for gdtq 0.0.5-dev
+  - Proved division / square root (inc/dtq_divsqrt.h, same file as dtq) and
+    ball / and sqrt in gdtq_ball.cuh (test use); dtq_proved.h regenerated.
+    test/balltest: +, -, *, /, sqrt GPU == host bitwise (NaN midpoints of
+    invalid sqrt compared as equal).
   - TEST USE: ball (midpoint-radius) types gdd_ball ... gqs_ball
     (inc/gdtq_ball.cuh, kernels in inc/dtq_ball_core.h = dtq's file): +, -, *
     on host and device.  Radius rounded upward with the formulas of

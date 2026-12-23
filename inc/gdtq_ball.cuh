@@ -54,7 +54,13 @@ template <class R> DTQ_PV_INLINE gball<R> operator OP(const gball<R> &x, const g
 GB_OP(+, ball_add)
 GB_OP(-, ball_sub)
 GB_OP(*, ball_mul)
+GB_OP(/, ball_div)
 #undef GB_OP
+
+template <class R> DTQ_PV_INLINE gball<R> sqrt(const gball<R> &x) {
+  typedef typename gball_traits<R>::T T; const int K = gball_traits<R>::K;
+  T a[K], z[K]; gball<R> s; gb_load(x.m, a);
+  dtq_ball::ball_sqrt<T, K>(a, x.r, z, s.r); gb_store(s.m, z); return s; }
 
 template <class R> DTQ_PV_INLINE gball<R> operator-(const gball<R> &x) {
   typedef typename gball_traits<R>::T T; const int K = gball_traits<R>::K;

@@ -32,7 +32,7 @@
 
 #include <math.h>
 #include <string.h>
-#include "dtq_proved.h"
+#include "dtq_divsqrt.h"
 
 namespace dtq_ball {
 
@@ -52,16 +52,18 @@ template <> struct base<float> {
 
 /* u^K (a power of two; exact) */
 template <class T, int K> DTQ_PV_INLINE T uK();
+template <> DTQ_PV_INLINE double uK<double, 1>() { return 0x1p-53; }
 template <> DTQ_PV_INLINE double uK<double, 2>() { return 0x1p-106; }
 template <> DTQ_PV_INLINE double uK<double, 3>() { return 0x1p-159; }
 template <> DTQ_PV_INLINE double uK<double, 4>() { return 0x1p-212; }
+template <> DTQ_PV_INLINE float uK<float, 1>() { return 0x1p-24f; }
 template <> DTQ_PV_INLINE float uK<float, 2>() { return 0x1p-48f; }
 template <> DTQ_PV_INLINE float uK<float, 3>() { return 0x1p-72f; }
 template <> DTQ_PV_INLINE float uK<float, 4>() { return 0x1p-96f; }
 template <int K> struct cst;
-template <> struct cst<2> { static constexpr int add = 8,   mul = 9;   };
-template <> struct cst<3> { static constexpr int add = 48,  mul = 36;  };
-template <> struct cst<4> { static constexpr int add = 770, mul = 116; };
+template <> struct cst<2> { static constexpr int add = 8,   mul = 9,   div = 26,  sqrt = 31;  };
+template <> struct cst<3> { static constexpr int add = 48,  mul = 36,  div = 77,  sqrt = 110; };
+template <> struct cst<4> { static constexpr int add = 770, mul = 116, div = 310, sqrt = 545; };
 
 template <class T> DTQ_PV_INLINE bool finite_(T x) { return (x - x) == T(0); }   /* false for Inf and NaN */
 DTQ_PV_INLINE double abs_(double x) { return fabs(x); }
@@ -102,6 +104,26 @@ template <class T> DTQ_PV_INLINE T ru_mul(T a, T b) {
 }
 #endif
 
+
+
+/* lower bounds: down(x) <= x for x > 0 (previous float, bit decrement); for x <= 0 a
+   negative number (callers only test the sign then).  pred(RN(t)) <= t for every t > 0. */
+DTQ_PV_INLINE double down(double x) {
+  unsigned long long b; memcpy(&b, &x, sizeof b); b -= 1ull; double y; memcpy(&y, &b, sizeof b);
+  return x > 0.0 ? y : -1.0; }
+DTQ_PV_INLINE float down(float x) {
+  unsigned int b; memcpy(&b, &x, sizeof b); b -= 1u; float y; memcpy(&y, &b, sizeof b);
+  return x > 0.0f ? y : -1.0f; }
+template <class T> DTQ_PV_INLINE T rd_sub(T a, T b) { return down(a - b); }          /* <= a - b */
+template <class T> DTQ_PV_INLINE T ru_div(T a, T b) { return next_up(a / b); }       /* >= a / b, a >= 0, b > 0 */
+template <class T> DTQ_PV_INLINE T rd_sqrt(T a) { return down(dtq_proved::pv_sqrt(a)); }  /* <= sqrt(a) */
+
+/* m_lo <= |m| for a K-word m: |m_0| - RU(|m_1| + ... + |m_{K-1}|), rounded down */
+template <class T, int K> DTQ_PV_INLINE T abs_lower(const T *m) {
+  T s = T(0);
+  for (int i = 1; i < K; i++) s = ru_add(s, abs_(m[i]));
+  return rd_sub(abs_(m[0]), s);
+}
 
 /* a_x >= |m_x| */
 template <class T, int K> DTQ_PV_INLINE T abs_upper(const T *m) {
@@ -154,6 +176,83 @@ DTQ_PV_INLINE void ball_mul(const T *xm, T xr, const T *ym, T yr, T *zm, T &zr) 
   T err = ru_add(ru_mul(c, abs_(zm[0])), base<T>::d_mul());
   T prop = ru_add(ru_mul(ax, yr), ru_mul(ay, xr));
   zr = fix_inf<T, K>(zm, ru_add(prop, ru_add(ru_mul(xr, yr), err)));
+}
+
+
+
+/* exact scaling by powers of 2, used to move the operands of the division and the square root
+   into the range where the no-underflow hypotheses of the proofs hold (x/y = (x 2^a)/(y 2^b) 2^(b-a),
+   sqrt(x) = sqrt(x 4^k) 2^-k).  ex(): exponent of a normal x (clamped for 0 / subnormals);
+   p2(k): 2^k for k in the normal range (k is clamped). */
+DTQ_PV_INLINE int ex_(double x) { unsigned long long b; memcpy(&b, &x, sizeof b); return (int)((b >> 52) & 0x7ff) - 1023; }
+DTQ_PV_INLINE int ex_(float x) { unsigned int b; memcpy(&b, &x, sizeof b); return (int)((b >> 23) & 0xff) - 127; }
+template <class T> DTQ_PV_INLINE T p2(int k);
+template <> DTQ_PV_INLINE double p2<double>(int k) {
+  k = k < -1000 ? -1000 : (k > 1000 ? 1000 : k);
+  unsigned long long b = (unsigned long long)(k + 1023) << 52; double y; memcpy(&y, &b, sizeof b); return y; }
+template <> DTQ_PV_INLINE float p2<float>(int k) {
+  k = k < -120 ? -120 : (k > 120 ? 120 : k);
+  unsigned int b = (unsigned int)(k + 127) << 23; float y; memcpy(&y, &b, sizeof b); return y; }
+/* target exponents of the scaled operands (see the no-underflow hypotheses in DivQW.v/SqrtQW.v:
+   for binary32 the QW thresholds are 2^-54 for the leading products) */
+template <class T, int K> struct sc_tgt { static const int div_a = 0, div_b = 0, sqrt_a = 0; };
+template <int K> struct sc_tgt<float, K> { static const int div_a = 64, div_b = 0, sqrt_a = 0; };
+/* QS sqrt: the hypotheses need a small a (leading products r_0 e_0 >= 2^-54) while the words of
+   a must stay normal; 2^-24 is the best compromise, most QS square roots still get radius +Inf */
+template <> struct sc_tgt<float, 4> { static const int div_a = 64, div_b = 0, sqrt_a = -24; };
+/* w <- w 2^k word by word; returns false if some word was not scaled exactly */
+template <class T, int K> DTQ_PV_INLINE bool scale_(const T *w, int k, T *o) {
+  const int k1 = k / 2, k2 = k - k1;             /* two steps: each factor stays in range */
+  const T f1 = p2<T>(k1), f2 = p2<T>(k2), g1 = p2<T>(-k1), g2 = p2<T>(-k2);
+  bool ok = true;
+  for (int i = 0; i < K; i++) {
+    o[i] = dtq_proved::pv_mul(dtq_proved::pv_mul(w[i], f1), f2);
+    ok &= dtq_proved::pv_mul(dtq_proved::pv_mul(o[i], g2), g1) == w[i];
+  }
+  return ok;
+}
+
+/* z = x / y.  Radius: for y in the ball, |y| >= |m_y| - r_y =: den > 0 and
+     |x/y - m_x/m_y| <= (r_x + |m_x/m_y| r_y) / den,   |m_x/m_y| <= |z| / (1-e) <= (1+2u) a_z,
+   plus the rounding error of the proved division, e |m_x/m_y| <= c a_z (c = (C+1)u^K >= e/(1-e)),
+   a_z >= |z| (no premise on the output needed).  Radius +Inf if the y ball may contain 0 or
+   a no-underflow hypothesis of the division theorem may fail (checked at run time). */
+template <class T, int K>
+DTQ_PV_INLINE void ball_div(const T *xm, T xr, const T *ym, T yr, T *zm, T &zr) {
+  bool ok, okd;
+  T xs[K], ys[K], zs[K];
+  const int ka = sc_tgt<T, K>::div_a - ex_(xm[0]), kb = sc_tgt<T, K>::div_b - ex_(ym[0]);
+  ok = scale_<T, K>(xm, ka, xs) & scale_<T, K>(ym, kb, ys);
+  dtq_proved::divk_chk<T, K>(xs, ys, zs, okd);
+  ok &= okd & scale_<T, K>(zs, kb - ka, zm);
+  const T c = T(cst<K>::div + 1) * uK<T, K>();
+  const T F = T(1) + T(2) * uK<T, 1>();
+  const T den = rd_sub(abs_lower<T, K>(ym), yr);
+  ok &= den > T(0);
+  const T az = abs_upper<T, K>(zm);
+  const T num = ru_add(xr, ru_mul(ru_mul(az, F), yr));
+  const T r = ru_add(ru_div(num, den), ru_mul(c, az));
+  zr = ok ? fix_inf<T, K>(zm, r) : (T)INFINITY;
+}
+/* z = sqrt(x).  For x >= 0 in the ball, |sqrt(x) - sqrt(m)| <= r / (sqrt(x) + sqrt(m)) <= r / sqrt(m_lo),
+   plus c a_z for the rounding error of the proved square root.  Radius +Inf if the ball may
+   contain negative numbers, m_0 <= 0, or a no-underflow hypothesis may fail. */
+template <class T, int K>
+DTQ_PV_INLINE void ball_sqrt(const T *xm, T xr, T *zm, T &zr) {
+  bool ok, oks;
+  T xs[K], zs[K];
+  int k = sc_tgt<T, K>::sqrt_a - ex_(xm[0]);
+  k -= (k & 1);                                  /* even: sqrt(x 2^k) = sqrt(x) 2^(k/2) */
+  ok = scale_<T, K>(xm, k, xs);
+  dtq_proved::sqrtk_chk<T, K>(xs, zs, oks);
+  ok &= oks & scale_<T, K>(zs, -k / 2, zm);
+  const T c = T(cst<K>::sqrt + 1) * uK<T, K>();
+  const T mlo = abs_lower<T, K>(xm);
+  ok &= (xm[0] > T(0)) & (rd_sub(mlo, xr) >= T(0));
+  const T den = rd_sqrt(mlo);
+  ok &= den > T(0);
+  const T r = ru_add(ru_div(xr, den), ru_mul(c, abs_upper<T, K>(zm)));
+  zr = ok ? fix_inf<T, K>(zm, r) : (T)INFINITY;
 }
 
 } /* namespace dtq_ball */

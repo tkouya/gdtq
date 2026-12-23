@@ -220,7 +220,7 @@ addmul_kernel.$(OBJEXT): addmul_kernel.cu $(KERNEL_DEPS) $(KERNEL_S_DEPS)
 	    $(NVCC_DEFS) $(NVCC_INCLUDES) \
 	    -c $(srcdir)/addmul_kernel.cu -o $@
 
-ball_kernel.$(OBJEXT): ball_kernel.cu $(KERNEL_DEPS) $(KERNEL_S_DEPS) $(top_srcdir)/inc/gdtq_ball.cuh $(top_srcdir)/inc/dtq_ball_core.h
+ball_kernel.$(OBJEXT): ball_kernel.cu $(KERNEL_DEPS) $(KERNEL_S_DEPS) $(top_srcdir)/inc/gdtq_ball.cuh $(top_srcdir)/inc/dtq_ball_core.h $(top_srcdir)/inc/dtq_divsqrt.h
 	@NVCC@ @NVCC_FLAGS@ -arch=@CUDA_ARCH@ -Xcompiler -ffp-contract=off \
 	    $(NVCC_DEFS) $(NVCC_INCLUDES) \
 	    -c $(srcdir)/ball_kernel.cu -o $@

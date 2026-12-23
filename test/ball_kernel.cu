@@ -31,7 +31,9 @@ __global__ void k_ball(const gball<R> *a, const gball<R> *b, gball<R> *z, int op
   if (i >= n) return;
   if (op == 0) z[i] = a[i] + b[i];
   else if (op == 1) z[i] = a[i] - b[i];
-  else z[i] = a[i] * b[i];
+  else if (op == 2) z[i] = a[i] * b[i];
+  else if (op == 3) z[i] = a[i] / b[i];
+  else z[i] = sqrt(a[i]);
 }
 
 static std::mt19937_64 rng(20261223);
@@ -82,8 +84,8 @@ static long run(const char *name, int prec, int elo, int ehi) {
   cudaMemcpy(da, a.data(), NE * sizeof(B), cudaMemcpyHostToDevice);
   cudaMemcpy(db, b.data(), NE * sizeof(B), cudaMemcpyHostToDevice);
   long diff = 0;
-  static const char *opn[3] = {"x+y", "x-y", "x*y"};
-  for (int op = 0; op < 3; op++) {
+  static const char *opn[5] = {"x+y", "x-y", "x*y", "x/y", "sqrt"};
+  for (int op = 0; op < 5; op++) {
     k_ball<R><<<(NE + BLOCK - 1) / BLOCK, BLOCK>>>(da, db, dz, op, NE);
     cudaError_t err = cudaDeviceSynchronize();
     if (err != cudaSuccess) { printf("CUDA error %s\n", cudaGetErrorString(err)); return 1; }
@@ -94,10 +96,12 @@ static long run(const char *name, int prec, int elo, int ehi) {
       const T *am = (const T *)&a[i].m, *bm = (const T *)&b[i].m;
       if (op == 0) dtq_ball::ball_add<T, K>(am, a[i].r, bm, b[i].r, hm, hr);
       else if (op == 1) dtq_ball::ball_sub<T, K>(am, a[i].r, bm, b[i].r, hm, hr);
-      else dtq_ball::ball_mul<T, K>(am, a[i].r, bm, b[i].r, hm, hr);
+      else if (op == 2) dtq_ball::ball_mul<T, K>(am, a[i].r, bm, b[i].r, hm, hr);
+      else if (op == 3) dtq_ball::ball_div<T, K>(am, a[i].r, bm, b[i].r, hm, hr);
+      else dtq_ball::ball_sqrt<T, K>(am, a[i].r, hm, hr);
       const T *g = (const T *)&z[i].m;
       bool bad = memcmp(&hr, &z[i].r, sizeof(T)) != 0;
-      for (int k = 0; k < K; k++) if (memcmp(&hm[k], &g[k], sizeof(T)) != 0) bad = true;
+      for (int k = 0; k < K; k++) if (memcmp(&hm[k], &g[k], sizeof(T)) != 0 && !(hm[k] != hm[k] && g[k] != g[k])) bad = true;   /* NaN == NaN (invalid sqrt: radius +Inf) */
       if (bad) d++;
     }
     printf("%-9s %-4s %d cases, %ld differ from the host\n", name, opn[op], NE, d);

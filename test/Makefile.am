@@ -15,7 +15,7 @@ AM_CPPFLAGS = \
 
 AM_CXXFLAGS = -O3 $(OPENMP_CXXFLAGS)
 
-noinst_PROGRAMS = benchmark sqstest fmatest fmabench elembench fmaref addmul
+noinst_PROGRAMS = benchmark sqstest fmatest fmabench elembench fmaref addmul balltest
 
 ## ======== benchmark (double layers) =================================
 benchmark_SOURCES = \
@@ -80,6 +80,13 @@ nodist_EXTRA_addmul_SOURCES = dummy.cxx
 addmul_LDADD   = addmul_kernel.$(OBJEXT) @CUDA_LIBS@
 addmul_LDFLAGS = @CUDA_SDK_LDFLAGS@ @CUDA_LDFLAGS@
 addmul_DEPENDENCIES = addmul_kernel.$(OBJEXT)
+
+## balltest (0.0.5-dev, test use): ball +, -, * (inc/gdtq_ball.cuh) GPU == host bitwise
+balltest_SOURCES =
+nodist_EXTRA_balltest_SOURCES = dummy.cxx
+balltest_LDADD   = ball_kernel.$(OBJEXT) @CUDA_LIBS@
+balltest_LDFLAGS = @CUDA_SDK_LDFLAGS@ @CUDA_LDFLAGS@
+balltest_DEPENDENCIES = ball_kernel.$(OBJEXT)
 
 fmabench_SOURCES =
 nodist_EXTRA_fmabench_SOURCES = dummy.cxx
@@ -213,11 +220,17 @@ addmul_kernel.$(OBJEXT): addmul_kernel.cu $(KERNEL_DEPS) $(KERNEL_S_DEPS)
 	    $(NVCC_DEFS) $(NVCC_INCLUDES) \
 	    -c $(srcdir)/addmul_kernel.cu -o $@
 
+ball_kernel.$(OBJEXT): ball_kernel.cu $(KERNEL_DEPS) $(KERNEL_S_DEPS) $(top_srcdir)/inc/gdtq_ball.cuh $(top_srcdir)/inc/dtq_ball_core.h
+	@NVCC@ @NVCC_FLAGS@ -arch=@CUDA_ARCH@ -Xcompiler -ffp-contract=off \
+	    $(NVCC_DEFS) $(NVCC_INCLUDES) \
+	    -c $(srcdir)/ball_kernel.cu -o $@
+
 ## Convenience targets: run the FMA accuracy test / benchmark.
-fmacheck: fmatest$(EXEEXT) fmaref$(EXEEXT) addmul$(EXEEXT)
+fmacheck: fmatest$(EXEEXT) fmaref$(EXEEXT) addmul$(EXEEXT) balltest$(EXEEXT)
 	./fmatest$(EXEEXT)
 	./fmaref$(EXEEXT)
 	./addmul$(EXEEXT)
+	./balltest$(EXEEXT)
 
 bench: fmabench$(EXEEXT)
 	./fmabench$(EXEEXT)
@@ -229,7 +242,7 @@ elembench-run: elembench$(EXEEXT)
 
 CLEANFILES = gqdtest_kernel.$(OBJEXT) sqstest_kernel.$(OBJEXT) \
 	fmatest_kernel.$(OBJEXT) fmabench_kernel.$(OBJEXT) \
-	elembench_kernel.$(OBJEXT) fmaref_kernel.$(OBJEXT) addmul_kernel.$(OBJEXT)
+	elembench_kernel.$(OBJEXT) fmaref_kernel.$(OBJEXT) addmul_kernel.$(OBJEXT) ball_kernel.$(OBJEXT)
 
 EXTRA_DIST = \
 	gqdtest_kernel.cu \
@@ -239,6 +252,7 @@ EXTRA_DIST = \
 	elembench_kernel.cu \
 	fmaref_kernel.cu \
 	addmul_kernel.cu \
+	ball_kernel.cu \
 	clean.sh \
 	make.sh \
 	README_CUDA13_FIX.md

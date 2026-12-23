@@ -1,4 +1,9 @@
 Changes for gdtq 0.0.5-dev
+  - TEST USE: ball (midpoint-radius) types gdd_ball ... gqs_ball
+    (inc/gdtq_ball.cuh, kernels in inc/dtq_ball_core.h = dtq's file): +, -, *
+    on host and device.  Radius rounded upward with the formulas of
+    bf_lean/rocq/BallCore.v; machine-checked so far only for QW addition.
+    test/balltest (in `make fmacheck`): GPU results equal the host bit for bit.
   - Addition and multiplication of all six classes (gdd, gtd, gqd, gds,
     gts, gqs) replaced by branch-free networks whose error bounds and
     output non-overlap are machine-proved in Rocq/Flocq, the same as in

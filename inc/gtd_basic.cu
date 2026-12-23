@@ -45,11 +45,16 @@ gtd_real make_td_renorm(double x0, double x1, double x2, double x3)
 __host__ __device__
 gtd_real operator+(const gtd_real &a, double b)
 {
+#ifndef GDTQ_LEGACY_MIXED
+	/* branch-free: promoted to the machine-proved full-precision operation */
+	return a + make_td(b);
+#else
 	double c0, c1, c2, e;
 	c0 = two_sum(a.x, b, e);
 	c1 = two_sum(a.y, e, e);
 	c2 = a.z + e;
 	return make_td_renorm(c0, c1, c2, 0.0);
+#endif
 }
 
 __host__ __device__
@@ -174,6 +179,10 @@ gtd_real mul_pwr2(const gtd_real &a, double b)
 __device__
 gtd_real operator*(const gtd_real &a, double b)
 {
+#ifndef GDTQ_LEGACY_MIXED
+	/* branch-free: promoted to the machine-proved full-precision operation */
+	return a * make_td(b);
+#else
 	double p0, p1, p2;
 	double q0, q1;
 	double s0, s1, s2, s3;
@@ -188,6 +197,7 @@ gtd_real operator*(const gtd_real &a, double b)
 	s3 = q1 + p2;                 /* tail */
 
 	return make_td_renorm(s0, s1, s2, s3);
+#endif
 }
 
 __device__
@@ -295,6 +305,10 @@ gtd_real operator*(const gtd_real &a, const gtd_real &b)
 __device__
 gtd_real sqr(const gtd_real &a)
 {
+#ifndef GDTQ_LEGACY_MIXED
+	/* branch-free: promoted to the machine-proved full-precision operation */
+	return a * a;
+#else
 	double p00, e00, p01, e01, p11;
 	double s0, s1, s2, s3, t;
 
@@ -315,6 +329,7 @@ gtd_real sqr(const gtd_real &a)
 	s3 = t;
 
 	return make_td_renorm(s0, s1, s2, s3);
+#endif
 }
 
 /*=================================================================
@@ -537,6 +552,10 @@ gtd_real operator/(const gtd_real &a, const gtd_real &b)
 __device__
 gtd_real operator/(const gtd_real &a, double b)
 {
+#ifndef GDTQ_LEGACY_MIXED
+	/* branch-free: promoted to the machine-proved full-precision operation */
+	return a / make_td(b);
+#else
 	double q0, q1, q2, q3;
 	gtd_real r;
 
@@ -552,6 +571,7 @@ gtd_real operator/(const gtd_real &a, double b)
 	q3 = r.x / b;
 
 	return make_td_renorm(q0, q1, q2, q3);
+#endif
 }
 
 __device__

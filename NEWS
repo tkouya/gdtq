@@ -1,4 +1,10 @@
 Changes for gdtq 0.0.5-dev
+  - Mixed-operand arithmetic is branch-free: gtd/gqd + double, * double, sqr(),
+    gtd / double; gts/gqs + float, * float, sqr(), gts / float are promoted to the
+    proved full operations (-DGDTQ_LEGACY_MIXED keeps the old ones).  test/addmul
+    checks them against the host (a+scalar, a*scalar, sqr).  Elementary
+    functions: accuracy unchanged except the average error of sqrt
+    (max unchanged, test/elembench 2000 samples).
   - gtd_real / gqd_real operator/ (fma_div): branch-free renormalisation of the
     quotient digits (renorm_kp1, K TwoSum sweeps) instead of make_td_renorm /
     renorm; then bit for bit the division proved in bf_lean/rocq/DivTW.v,

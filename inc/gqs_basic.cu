@@ -139,6 +139,10 @@ void renorm( gqs_real &x, float &e) {
 ///qd = qd + float
 __host__ __device__
 gqs_real operator+(const gqs_real &a, float b) {
+#ifndef GDTQ_LEGACY_MIXED
+	/* branch-free: promoted to the machine-proved full-precision operation */
+	return a + make_qs(b);
+#else
         float c0, c1, c2, c3;
         float e;
 
@@ -150,6 +154,7 @@ gqs_real operator+(const gqs_real &a, float b) {
         renorm(c0, c1, c2, c3, e);
 
         return make_qs(c0, c1, c2, c3);
+#endif
 }
 
 ///qd = float + qd
@@ -328,6 +333,10 @@ gqs_real mul_pwr2(const gqs_real &a, float b) {
  __device__
 gqs_real operator*(const gqs_real &a, float b)
 {
+#ifndef GDTQ_LEGACY_MIXED
+	/* branch-free: promoted to the machine-proved full-precision operation */
+	return a * make_qs(b);
+#else
         float p0, p1, p2, p3;
         float q0, q1, q2;
         float s0, s1, s2, s3, s4;
@@ -350,6 +359,7 @@ gqs_real operator*(const gqs_real &a, float b)
 
         renorm(s0, s1, s2, s3, s4);
         return make_qs(s0, s1, s2, s3);
+#endif
 }
 //quad_double = float*quad_double
 __device__
@@ -486,6 +496,10 @@ gqs_real operator*(const gqs_real &a, const gqs_real &b) {
  __device__
 gqs_real sqr(const gqs_real &a) 
 {
+#ifndef GDTQ_LEGACY_MIXED
+	/* branch-free: promoted to the machine-proved full-precision operation */
+	return a * a;
+#else
 	float p0, p1, p2, p3, p4, p5;
 	float q0, q1, q2, q3;
 	float s0, s1;
@@ -525,6 +539,7 @@ gqs_real sqr(const gqs_real &a)
 
 	renorm(p0, p1, p2, p3, p4);
 	return make_qs(p0, p1, p2, p3);
+#endif
 }
 
 /** fused multiply-add */

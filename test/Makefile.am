@@ -15,7 +15,7 @@ AM_CPPFLAGS = \
 
 AM_CXXFLAGS = -O3 $(OPENMP_CXXFLAGS)
 
-noinst_PROGRAMS = benchmark sqstest fmatest fmabench elembench fmaref
+noinst_PROGRAMS = benchmark sqstest fmatest fmabench elembench fmaref addmul
 
 ## ======== benchmark (double layers) =================================
 benchmark_SOURCES = \
@@ -72,6 +72,14 @@ nodist_EXTRA_fmaref_SOURCES = dummy.cxx
 fmaref_LDADD   = fmaref_kernel.$(OBJEXT) @CUDA_LIBS@
 fmaref_LDFLAGS = @CUDA_SDK_LDFLAGS@ @CUDA_LDFLAGS@
 fmaref_DEPENDENCIES = fmaref_kernel.$(OBJEXT)
+
+## addmul (0.0.5-dev): the machine-proved +, -, *, fast_add (inc/dtq_proved.h,
+## generated from the Rocq definitions) must agree bit for bit with the host.
+addmul_SOURCES =
+nodist_EXTRA_addmul_SOURCES = dummy.cxx
+addmul_LDADD   = addmul_kernel.$(OBJEXT) @CUDA_LIBS@
+addmul_LDFLAGS = @CUDA_SDK_LDFLAGS@ @CUDA_LDFLAGS@
+addmul_DEPENDENCIES = addmul_kernel.$(OBJEXT)
 
 fmabench_SOURCES =
 nodist_EXTRA_fmabench_SOURCES = dummy.cxx
@@ -199,10 +207,17 @@ elembench_kernel.$(OBJEXT): elembench_kernel.cu $(KERNEL_DEPS) $(KERNEL_S_DEPS)
 	    $(NVCC_DEFS) $(NVCC_INCLUDES) \
 	    -c $(srcdir)/elembench_kernel.cu -o $@
 
+## the host reference must not be contracted into FMAs
+addmul_kernel.$(OBJEXT): addmul_kernel.cu $(KERNEL_DEPS) $(KERNEL_S_DEPS)
+	@NVCC@ @NVCC_FLAGS@ -arch=@CUDA_ARCH@ -Xcompiler -ffp-contract=off \
+	    $(NVCC_DEFS) $(NVCC_INCLUDES) \
+	    -c $(srcdir)/addmul_kernel.cu -o $@
+
 ## Convenience targets: run the FMA accuracy test / benchmark.
-fmacheck: fmatest$(EXEEXT) fmaref$(EXEEXT)
+fmacheck: fmatest$(EXEEXT) fmaref$(EXEEXT) addmul$(EXEEXT)
 	./fmatest$(EXEEXT)
 	./fmaref$(EXEEXT)
+	./addmul$(EXEEXT)
 
 bench: fmabench$(EXEEXT)
 	./fmabench$(EXEEXT)
@@ -214,7 +229,7 @@ elembench-run: elembench$(EXEEXT)
 
 CLEANFILES = gqdtest_kernel.$(OBJEXT) sqstest_kernel.$(OBJEXT) \
 	fmatest_kernel.$(OBJEXT) fmabench_kernel.$(OBJEXT) \
-	elembench_kernel.$(OBJEXT) fmaref_kernel.$(OBJEXT)
+	elembench_kernel.$(OBJEXT) fmaref_kernel.$(OBJEXT) addmul_kernel.$(OBJEXT)
 
 EXTRA_DIST = \
 	gqdtest_kernel.cu \
@@ -223,6 +238,7 @@ EXTRA_DIST = \
 	fmabench_kernel.cu \
 	elembench_kernel.cu \
 	fmaref_kernel.cu \
+	addmul_kernel.cu \
 	clean.sh \
 	make.sh \
 	README_CUDA13_FIX.md

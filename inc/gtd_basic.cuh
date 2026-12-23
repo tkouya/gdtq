@@ -156,4 +156,24 @@ __host__ __device__ bool operator>=(const gtd_real &a, const gtd_real &b);
 __host__ __device__ bool operator>=(const gtd_real &a, double b);
 __host__ __device__ bool operator>=(double a, const gtd_real &b);
 
+
+/* Fast version of the addition (FMA-type network, proved in rocq/FMAAdd.v,
+   error <= C u^3 (|a|+|b|), output premise H).  operator+ is the Accurate version. */
+__inline__ __host__ __device__
+gtd_real fast_add(const gtd_real &a, const gtd_real &b)
+{
+	const double a_[3] = {a.x, a.y, a.z}, b_[3] = {b.x, b.y, b.z};
+	double z[3];
+	dtq_proved::fast_add3<double>(a_, b_, z);
+	return make_td(z[0], z[1], z[2]);
+}
+__inline__ __host__ __device__
+gtd_real fast_sub(const gtd_real &a, const gtd_real &b)
+{
+	const double a_[3] = {a.x, a.y, a.z}, b_[3] = {-b.x, -b.y, -b.z};
+	double z[3];
+	dtq_proved::fast_add3<double>(a_, b_, z);
+	return make_td(z[0], z[1], z[2]);
+}
+
 #endif /* __GTD_BASIC_CUH__ */

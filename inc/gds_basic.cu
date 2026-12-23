@@ -76,6 +76,12 @@ gds_real operator+(const gds_real &a, const gds_real &b)
 __device__
 gds_real operator-(const gds_real &a, const gds_real &b) 
 {
+#ifndef DTQ_LEGACY_ADDMUL
+	const float a_[2] = {a.x, a.y}, b_[2] = {-b.x, -b.y};
+	float z[2];
+	dtq_proved::acc_add2<float>(a_, b_, z);
+	return make_ds(z[0], z[1]);
+#else
 #ifndef GQD_IEEE_ADD // appended by T.Kouya 2015-07-06
 	float s, e;
 	s = two_diff(a.x, b.x, e);
@@ -94,6 +100,7 @@ gds_real operator-(const gds_real &a, const gds_real &b)
 	s1 = quick_two_sum(s1, s2, s2);
 	return make_ds(s1, s2);
 #endif // GQD_IEEE_ADD
+#endif /* DTQ_LEGACY_ADDMUL */
 }
 
 /* float-float - float */
@@ -161,6 +168,12 @@ gds_real mul_pwr2(const gds_real &a, float b)
 __device__
 gds_real operator*(const gds_real &a, const gds_real &b)
 {
+#ifndef DTQ_LEGACY_ADDMUL
+	const float a_[2] = {a.x, a.y}, b_[2] = {b.x, b.y};
+	float z[2];
+	dtq_proved::mul2<float>(a_, b_, z);
+	return make_ds(z[0], z[1]);
+#else
 	float p1, p2;
 
 	p1 = two_prod(a.x, b.x, p2);
@@ -168,6 +181,7 @@ gds_real operator*(const gds_real &a, const gds_real &b)
         p2 = p2 + (__fmul_rn(a.x,b.y) + __fmul_rn(a.y,b.x));
 	p1 = quick_two_sum(p1, p2, p2);
 	return make_ds(p1, p2);
+#endif /* DTQ_LEGACY_ADDMUL */
 }
 
 /* float-float * float */

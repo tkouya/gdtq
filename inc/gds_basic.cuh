@@ -39,7 +39,14 @@ gds_real sloppy_add(const gds_real &a, const gds_real &b)
 __inline__ __host__ __device__
 gds_real operator+(const gds_real &a, const gds_real &b) 
 {
+#ifndef DTQ_LEGACY_ADDMUL
+	const float a_[2] = {a.x, a.y}, b_[2] = {b.x, b.y};
+	float z[2];
+	dtq_proved::acc_add2<float>(a_, b_, z);
+	return make_ds(z[0], z[1]);
+#else
 	return sloppy_add(a, b);
+#endif /* DTQ_LEGACY_ADDMUL */
 }
 
 /*********** Subtractions *********/
@@ -233,6 +240,26 @@ gds_real operator/(float a, const gds_real &b);
 
 __device__
 gds_real inv(const gds_real &a);
+
+
+/* Fast version of the addition (FMA-type network, proved in rocq/FMAAdd.v,
+   error <= C u^2 (|a|+|b|), output premise H).  operator+ is the Accurate version. */
+__inline__ __host__ __device__
+gds_real fast_add(const gds_real &a, const gds_real &b)
+{
+	const float a_[2] = {a.x, a.y}, b_[2] = {b.x, b.y};
+	float z[2];
+	dtq_proved::fast_add2<float>(a_, b_, z);
+	return make_ds(z[0], z[1]);
+}
+__inline__ __host__ __device__
+gds_real fast_sub(const gds_real &a, const gds_real &b)
+{
+	const float a_[2] = {a.x, a.y}, b_[2] = {-b.x, -b.y};
+	float z[2];
+	dtq_proved::fast_add2<float>(a_, b_, z);
+	return make_ds(z[0], z[1]);
+}
 
 #endif /* __GDS_BASIC_CUH__ */
 

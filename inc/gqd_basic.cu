@@ -277,11 +277,18 @@ gqd_real bf_add(const gqd_real &a, const gqd_real &b)
 __host__ __device__
 gqd_real operator+(const gqd_real &a, const gqd_real &b)
 {
+#ifndef DTQ_LEGACY_ADDMUL
+	const double a_[4] = {a.x, a.y, a.z, a.w}, b_[4] = {b.x, b.y, b.z, b.w};
+	double z[4];
+	dtq_proved::acc_add4<double>(a_, b_, z);
+	return make_qd(z[0], z[1], z[2], z[3]);
+#else
 	#ifdef USE_SLOPPY_ADD
 		return sloppy_add(a, b);
 	#else
 		return bf_add(a, b);
 	#endif // USE_SLOPPY_ADD
+#endif /* DTQ_LEGACY_ADDMUL */
 }
 
 
@@ -462,11 +469,18 @@ gqd_real bf_mul(const gqd_real &a, const gqd_real &b)
 
  __device__
 gqd_real operator*(const gqd_real &a, const gqd_real &b) {
+#ifndef DTQ_LEGACY_ADDMUL
+	const double a_[4] = {a.x, a.y, a.z, a.w}, b_[4] = {b.x, b.y, b.z, b.w};
+	double z[4];
+	dtq_proved::mul4<double>(a_, b_, z);
+	return make_qd(z[0], z[1], z[2], z[3]);
+#else
 	#ifdef USE_SLOPPY_MUL
         return sloppy_mul(a, b);
 	#else
 		return bf_mul(a, b);
 	#endif // USE_SLOPPY_MUL	
+#endif /* DTQ_LEGACY_ADDMUL */
 }
 
  __device__

@@ -7,6 +7,7 @@
 #define __GQD_CUH__
 
 // common.cu
+#include "dtq_proved.h"
 #include "inline.cuh" 		//basic functions used by both gdd_real and gqd_real
 #include "common.cuh"
 

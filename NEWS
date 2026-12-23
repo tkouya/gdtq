@@ -1,3 +1,21 @@
+Changes for gdtq 0.0.5-dev
+  - Addition and multiplication of all six classes (gdd, gtd, gqd, gds,
+    gts, gqs) replaced by branch-free networks whose error bounds and
+    output non-overlap are machine-proved in Rocq/Flocq, the same as in
+    dtq 0.0.5-dev:
+      operator+ / operator- (Accurate): DW 20 / TW 63 (add333) /
+        QW 124 (add444) flops, 8 u^2 / 48 u^3 / 770 u^4 |a+b|
+      fast_add / fast_sub (Fast, new): DW 11 / TW 45 / QW 100 flops,
+        4 u^2 / 8 u^3 / 25 u^4 (|a|+|b|)
+      operator*: DW 9 / TW 42 / QW 124 flops, 9 u^2 / 36 u^3 / 116 u^4 |ab|
+    inc/dtq_proved.h is generated from the Rocq definitions and is the
+    same file as dtq's include/qd/dtq_proved.h.  Its products use
+    __dmul_rn / __fmul_rn, so nvcc's default --fmad=true cannot contract
+    them.  -DDTQ_LEGACY_ADDMUL restores the 0.0.4 routines.
+  - New test test/addmul (make fmacheck): GPU results of +, -, *, fast_add
+    for all six classes are bitwise identical to the host evaluation of
+    the generated networks.
+
 Changes since gdtq 0.0.4 (bug fixes)
   - sinh/cosh of gtd_real, gqd_real, gts_real and gqs_real
     (inc/mw/mw_elem.h): same fix as in dtq.  The large-argument thresholds

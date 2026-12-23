@@ -130,11 +130,18 @@ gts_real bf_add(const gts_real &a, const gts_real &b)
 __host__ __device__
 gts_real operator+(const gts_real &a, const gts_real &b)
 {
+#ifndef DTQ_LEGACY_ADDMUL
+	const float a_[3] = {a.x, a.y, a.z}, b_[3] = {b.x, b.y, b.z};
+	float z[3];
+	dtq_proved::acc_add3<float>(a_, b_, z);
+	return make_ts(z[0], z[1], z[2]);
+#else
 #ifdef USE_STANDARD_ADD
   return standard_add(a, b);
 #else // USE_STANDARD_ADD
   return bf_add(a, b);
 #endif // USE_STANDARD_ADD
+#endif /* DTQ_LEGACY_ADDMUL */
 }
 
 /*=================================================================
@@ -272,11 +279,18 @@ gts_real bf_mul(const gts_real &a, const gts_real &b)
 __device__
 gts_real operator*(const gts_real &a, const gts_real &b)
 {
+#ifndef DTQ_LEGACY_ADDMUL
+	const float a_[3] = {a.x, a.y, a.z}, b_[3] = {b.x, b.y, b.z};
+	float z[3];
+	dtq_proved::mul3<float>(a_, b_, z);
+	return make_ts(z[0], z[1], z[2]);
+#else
 #ifdef GQD_STANDARD_MUL
   return standard_mul(a, b);
 #else // GQD_STANDARD_MUL
   return bf_mul(a, b);
 #endif // GQD_STANDARD_MUL
+#endif /* DTQ_LEGACY_ADDMUL */
 }
 
 __device__

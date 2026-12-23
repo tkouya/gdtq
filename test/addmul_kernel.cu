@@ -1,0 +1,120 @@
+/* SPDX-License-Identifier: BSD-3-Clause */
+/* addmul_kernel.cu -- gdtq 0.0.5-dev: the machine-proved addition / multiplication on
+ * the GPU must agree BIT FOR BIT with the same generated networks on the host
+ * (inc/dtq_proved.h, generated from the Rocq definitions; identical to dtq's
+ * include/qd/dtq_proved.h).  For all six classes and for operator+, fast_add,
+ * operator-, operator*, on random normalized inputs (|a_{i+1}| <= ulp(a_i)/2) with
+ * heavy cancellation.  Exit code 0 iff no difference.
+ *
+ * build: nvcc -arch=sm_XX -Xcompiler -ffp-contract=off -I../inc addmul_kernel.cu -o addmul
+ */
+#ifndef __NV_NO_VECTOR_DEPRECATION_DIAG
+#define __NV_NO_VECTOR_DEPRECATION_DIAG
+#endif
+#include <stdio.h>
+#include <stdlib.h>
+#include <math.h>
+#include <random>
+#include <vector>
+
+#include "cuda_header.cu"
+#include "gqd.cu"
+#include "gqs.cu"
+
+#define NE 200000
+#define BLOCK 128
+
+template <class R>
+__global__ void k_op(const R *a, const R *b, R *z, int op, int n) {
+  int i = blockIdx.x * blockDim.x + threadIdx.x;
+  if (i >= n) return;
+  if (op == 0) z[i] = a[i] + b[i];
+  else if (op == 1) z[i] = fast_add(a[i], b[i]);
+  else if (op == 2) z[i] = a[i] - b[i];
+  else z[i] = a[i] * b[i];
+}
+
+template <class T, int K> static void host_op(const T *a, const T *b, T *z, int op) {
+  T nb[K];
+  for (int i = 0; i < K; i++) nb[i] = -b[i];
+  switch (op) {
+  case 0: if (K == 2) dtq_proved::acc_add2<T>(a, b, z); else if (K == 3) dtq_proved::acc_add3<T>(a, b, z); else dtq_proved::acc_add4<T>(a, b, z); break;
+  case 1: if (K == 2) dtq_proved::fast_add2<T>(a, b, z); else if (K == 3) dtq_proved::fast_add3<T>(a, b, z); else dtq_proved::fast_add4<T>(a, b, z); break;
+  case 2: if (K == 2) dtq_proved::acc_add2<T>(a, nb, z); else if (K == 3) dtq_proved::acc_add3<T>(a, nb, z); else dtq_proved::acc_add4<T>(a, nb, z); break;
+  default: if (K == 2) dtq_proved::mul2<T>(a, b, z); else if (K == 3) dtq_proved::mul3<T>(a, b, z); else dtq_proved::mul4<T>(a, b, z); break;
+  }
+}
+
+static std::mt19937_64 rng(20261223);
+static double uni() { return std::uniform_real_distribution<double>(0.0, 1.0)(rng); }
+template <class T> static double ulp(T x, int prec) {
+  if (x == 0) return 0.0;
+  return ldexp(1.0, ilogb((double)x) - (prec - 1));
+}
+template <class T, int K> static void rnd(T *w, double lead, int prec) {
+  w[0] = (T)lead;
+  for (int i = 1; i < K; i++) {
+    double h = ulp<T>(w[i - 1], prec) / 2;
+    T x = (T)(h * uni());
+    if (uni() < 0.05) x = (T)h;
+    w[i] = (uni() < 0.5) ? -x : x;
+    if (uni() < 0.03) w[i] = 0;
+  }
+}
+
+/* R = CUDA vector type (double2 ... float4), T = word type, K = words */
+template <class R, class T, int K>
+static long run(const char *name, int prec, int elo, int ehi) {
+  std::vector<R> a(NE), b(NE), z(NE);
+  for (int i = 0; i < NE; i++) {
+    T *pa = (T *)&a[i], *pb = (T *)&b[i];
+    double m = (1.0 + uni()) * (uni() < 0.5 ? 1 : -1);
+    double la = ldexp(m, elo + (int)((ehi - elo + 1) * uni()));
+    rnd<T, K>(pa, la, prec);
+    double r = uni();
+    if (r < 0.3) {
+      double b0 = -(double)pa[0];
+      if (r < 0.15) b0 += (uni() < 0.5 ? 1 : -1) * ulp<T>((T)b0, prec) * (1 + (int)(4 * uni()));
+      rnd<T, K>(pb, b0, prec);
+    } else {
+      double mb = (1.0 + uni()) * (uni() < 0.5 ? 1 : -1);
+      rnd<T, K>(pb, ldexp(mb, elo + (int)((ehi - elo + 1) * uni())), prec);
+    }
+  }
+  R *da, *db, *dz;
+  cudaMalloc(&da, NE * sizeof(R)); cudaMalloc(&db, NE * sizeof(R)); cudaMalloc(&dz, NE * sizeof(R));
+  cudaMemcpy(da, a.data(), NE * sizeof(R), cudaMemcpyHostToDevice);
+  cudaMemcpy(db, b.data(), NE * sizeof(R), cudaMemcpyHostToDevice);
+  long diff = 0;
+  static const char *opn[4] = {"a+b", "fast_add", "a-b", "a*b"};
+  for (int op = 0; op < 4; op++) {
+    k_op<R><<<(NE + BLOCK - 1) / BLOCK, BLOCK>>>(da, db, dz, op, NE);
+    cudaError_t err = cudaDeviceSynchronize();
+    if (err != cudaSuccess) { printf("CUDA error %s\n", cudaGetErrorString(err)); return 1; }
+    cudaMemcpy(z.data(), dz, NE * sizeof(R), cudaMemcpyDeviceToHost);
+    long d = 0;
+    for (int i = 0; i < NE; i++) {
+      T h[K];
+      host_op<T, K>((const T *)&a[i], (const T *)&b[i], h, op);
+      const T *g = (const T *)&z[i];
+      for (int k = 0; k < K; k++)
+        if (memcmp(&h[k], &g[k], sizeof(T)) != 0) { d++; break; }
+    }
+    printf("%-9s %-9s %d cases, %ld differ from the host\n", name, opn[op], NE, d);
+    diff += d;
+  }
+  cudaFree(da); cudaFree(db); cudaFree(dz);
+  return diff;
+}
+
+int main() {
+  long d = 0;
+  d += run<gdd_real, double, 2>("gdd_real", 53, -20, 20);
+  d += run<gtd_real, double, 3>("gtd_real", 53, -20, 20);
+  d += run<gqd_real, double, 4>("gqd_real", 53, -20, 20);
+  d += run<gds_real, float, 2>("gds_real", 24, 0, 20);
+  d += run<gts_real, float, 3>("gts_real", 24, 10, 20);
+  d += run<gqs_real, float, 4>("gqs_real", 24, 20, 30);
+  printf("%s\n", d ? "FAIL" : "all bitwise identical to the host (dtq_proved.h)");
+  return d ? 1 : 0;
+}

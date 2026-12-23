@@ -1,5 +1,5 @@
 ================================================
-GDTQ Version 0.0.4
+GDTQ Version 0.0.5-dev
 Copyright (C) 2026 Tomonori Kouya
 based on the GQD library (Mian Lu) and QD library (Yozo Hida, Xiaoye S. Li,
 David H. Bailey; LBNL)
@@ -238,6 +238,26 @@ build. See [docs/GDTQ_QUICKREF.en.md](docs/GDTQ_QUICKREF.en.md) for the
 full list of operators, math functions, and constants.
 
 
+
+-----------------------------------------------------------------------
+Machine-proved addition and multiplication (new in 0.0.5-dev)
+-----------------------------------------------------------------------
+`+`, `-` and `*` of all six classes are branch-free networks whose
+error bounds and output non-overlap (|z_{i+1}| <= ulp(z_i)/2) are
+machine-proved in Rocq/Flocq; `fast_add(a, b)` / `fast_sub(a, b)` give the
+Fast version of the addition.
+
+    a + b, a - b  (Accurate)  DW 20 / TW 63 / QW 124 flops,
+                              8 u^2 / 48 u^3 / 770 u^4 |a+b|
+    fast_add(a, b) (Fast)     DW 11 / TW 45 / QW 100 flops,
+                              4 u^2 / 8 u^3 / 25 u^4 (|a|+|b|)
+    a * b                     DW 9 / TW 42 / QW 124 flops,
+                              9 u^2 / 36 u^3 / 116 u^4 |ab|
+
+The kernels (inc/dtq_proved.h) are generated from the Rocq definitions,
+shared with dtq, and protected against nvcc's FMA contraction.
+`test/addmul` checks that the GPU results are bitwise identical to the
+host.  -DDTQ_LEGACY_ADDMUL restores the 0.0.4 routines.
 
 -----------------------------------------------------------------------
 Fused multiply-add (new in 0.0.3)

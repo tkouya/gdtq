@@ -39,7 +39,14 @@ gdd_real sloppy_add(const gdd_real &a, const gdd_real &b)
 __inline__ __host__ __device__
 gdd_real operator+(const gdd_real &a, const gdd_real &b) 
 {
+#ifndef DTQ_LEGACY_ADDMUL
+	const double a_[2] = {a.x, a.y}, b_[2] = {b.x, b.y};
+	double z[2];
+	dtq_proved::acc_add2<double>(a_, b_, z);
+	return make_dd(z[0], z[1]);
+#else
 	return sloppy_add(a, b);
+#endif /* DTQ_LEGACY_ADDMUL */
 }
 
 /*********** Subtractions *********/
@@ -248,6 +255,26 @@ gdd_real operator/(double a, const gdd_real &b);
 
 __device__
 gdd_real inv(const gdd_real &a);
+
+
+/* Fast version of the addition (FMA-type network, proved in rocq/FMAAdd.v,
+   error <= C u^2 (|a|+|b|), output premise H).  operator+ is the Accurate version. */
+__inline__ __host__ __device__
+gdd_real fast_add(const gdd_real &a, const gdd_real &b)
+{
+	const double a_[2] = {a.x, a.y}, b_[2] = {b.x, b.y};
+	double z[2];
+	dtq_proved::fast_add2<double>(a_, b_, z);
+	return make_dd(z[0], z[1]);
+}
+__inline__ __host__ __device__
+gdd_real fast_sub(const gdd_real &a, const gdd_real &b)
+{
+	const double a_[2] = {a.x, a.y}, b_[2] = {-b.x, -b.y};
+	double z[2];
+	dtq_proved::fast_add2<double>(a_, b_, z);
+	return make_dd(z[0], z[1]);
+}
 
 #endif /* __GDD_BASIC_CUH__ */
 

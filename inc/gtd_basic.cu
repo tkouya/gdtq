@@ -129,11 +129,18 @@ gtd_real bf_add(const gtd_real &a, const gtd_real &b)
 __host__ __device__
 gtd_real operator+(const gtd_real &a, const gtd_real &b)
 {
+#ifndef DTQ_LEGACY_ADDMUL
+	const double a_[3] = {a.x, a.y, a.z}, b_[3] = {b.x, b.y, b.z};
+	double z[3];
+	dtq_proved::acc_add3<double>(a_, b_, z);
+	return make_td(z[0], z[1], z[2]);
+#else
 #ifdef USE_STANDARD_ADD
   return standard_add(a, b);
 #else // USE_STANDARD_ADD
   return bf_add(a, b);
 #endif // USE_STANDARD_ADD
+#endif /* DTQ_LEGACY_ADDMUL */
 }
 
 /*=================================================================
@@ -271,11 +278,18 @@ gtd_real bf_mul(const gtd_real &a, const gtd_real &b)
 __device__
 gtd_real operator*(const gtd_real &a, const gtd_real &b)
 {
+#ifndef DTQ_LEGACY_ADDMUL
+	const double a_[3] = {a.x, a.y, a.z}, b_[3] = {b.x, b.y, b.z};
+	double z[3];
+	dtq_proved::mul3<double>(a_, b_, z);
+	return make_td(z[0], z[1], z[2]);
+#else
 #ifdef GQD_STANDARD_MUL
   return standard_mul(a, b);
 #else // GQD_STANDARD_MUL
   return bf_mul(a, b);
 #endif // GQD_STANDARD_MUL
+#endif /* DTQ_LEGACY_ADDMUL */
 }
 
 __device__

@@ -250,6 +250,26 @@ __device__
 gqd_real fabs(const gqd_real &a);
 
 
+
+/* Fast version of the addition (FMA-type network, proved in rocq/FMAAdd.v,
+   error <= C u^4 (|a|+|b|), output premise H).  operator+ is the Accurate version. */
+__inline__ __host__ __device__
+gqd_real fast_add(const gqd_real &a, const gqd_real &b)
+{
+	const double a_[4] = {a.x, a.y, a.z, a.w}, b_[4] = {b.x, b.y, b.z, b.w};
+	double z[4];
+	dtq_proved::fast_add4<double>(a_, b_, z);
+	return make_qd(z[0], z[1], z[2], z[3]);
+}
+__inline__ __host__ __device__
+gqd_real fast_sub(const gqd_real &a, const gqd_real &b)
+{
+	const double a_[4] = {a.x, a.y, a.z, a.w}, b_[4] = {-b.x, -b.y, -b.z, -b.w};
+	double z[4];
+	dtq_proved::fast_add4<double>(a_, b_, z);
+	return make_qd(z[0], z[1], z[2], z[3]);
+}
+
 #endif // __GQD_BASIC_CUH__
 
 

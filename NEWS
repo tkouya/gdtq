@@ -4,6 +4,9 @@ Changes for gdtq 0.0.5-dev
     renorm; then bit for bit the division proved in bf_lean/rocq/DivTW.v,
     DivQW.v (77 u^3 / 310 u^4, output premise H).  test/addmul checks GPU
     operator/ == host divk (200000 cases each).
+  - gts_real / gqs_real operator/ (fma_div): branch-free renormalisation of the
+    K quotient digits (K-1 TwoSum sweeps) instead of make_ts_renorm / renorm,
+    the same as dtq; test/addmul checks GPU == host (test/ref_float_fma.h).
   - Proved division / square root (inc/dtq_divsqrt.h, same file as dtq) and
     ball / and sqrt in gdtq_ball.cuh (test use); dtq_proved.h regenerated.
     test/balltest: +, -, *, /, sqrt GPU == host bitwise (NaN midpoints of

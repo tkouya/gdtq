@@ -3,7 +3,8 @@
  * the GPU must agree BIT FOR BIT with the same generated networks on the host
  * (inc/dtq_proved.h, generated from the Rocq definitions; identical to dtq's
  * include/qd/dtq_proved.h).  For all six classes and for operator+, fast_add,
- * operator-, operator* (and operator/ of gtd_real / gqd_real against dtq_divsqrt.h divk), on random normalized inputs (|a_{i+1}| <= ulp(a_i)/2) with
+ * operator-, operator* and operator/ (gtd/gqd: dtq_divsqrt.h divk; gts/gqs: K digits by the
+ * class FMA of ref_float_fma.h + K-1 TwoSum sweeps), on random normalized inputs (|a_{i+1}| <= ulp(a_i)/2) with
  * heavy cancellation.  Exit code 0 iff no difference.
  *
  * build: nvcc -arch=sm_XX -Xcompiler -ffp-contract=off -I../inc addmul_kernel.cu -o addmul
@@ -21,6 +22,7 @@
 #include "gqd.cu"
 #include "gqs.cu"
 #include "dtq_divsqrt.h"
+#include "ref_float_fma.h"   /* host reference of the float-class FMA (= dtq) */
 
 #define NE 200000
 #define BLOCK 128
@@ -44,7 +46,19 @@ template <class T, int K> static void host_op(const T *a, const T *b, T *z, int 
   case 1: if (K == 2) dtq_proved::fast_add2<T>(a, b, z); else if (K == 3) dtq_proved::fast_add3<T>(a, b, z); else dtq_proved::fast_add4<T>(a, b, z); break;
   case 2: if (K == 2) dtq_proved::acc_add2<T>(a, nb, z); else if (K == 3) dtq_proved::acc_add3<T>(a, nb, z); else dtq_proved::acc_add4<T>(a, nb, z); break;
   case 3: if (K == 2) dtq_proved::mul2<T>(a, b, z); else if (K == 3) dtq_proved::mul3<T>(a, b, z); else dtq_proved::mul4<T>(a, b, z); break;
-  default: dtq_proved::divk<T, K>(a, b, z); break;
+  default:
+    if (sizeof(T) == 8) { dtq_proved::divk<T, K>(a, b, z); break; }
+    { /* float classes: K digits by the class FMA, then K-1 TwoSum sweeps (dtq ts/qs fma_div) */
+      T q[K];
+      if (K == 3) { reff::ts_real A(a[0], a[1], a[2]), B(b[0], b[1], b[2]), r = A;
+        for (int i = 0; i < 3; i++) { q[i] = r[0] / B[0]; if (i < 2) r = reff::tw_fma(B, -q[i], r); } }
+      else { reff::qs_real A(a[0], a[1], a[2], a[3]), B(b[0], b[1], b[2], b[3]), r = A;
+        for (int i = 0; i < 4; i++) { q[i] = r[0] / B[0]; if (i < 3) r = reff::qw_fma(B, -q[i], r); } }
+      for (int p = 0; p < K - 1; p++)
+        for (int i = K - 2; i >= 0; i--) { T e; q[i] = dtq_proved::two_sum<T>(q[i], q[i + 1], e); q[i + 1] = e; }
+      for (int i = 0; i < K; i++) z[i] = q[i];
+    }
+    break;
   }
 }
 
@@ -116,8 +130,8 @@ int main() {
   d += run<gtd_real, double, 3>("gtd_real", 53, -20, 20, 5);
   d += run<gqd_real, double, 4>("gqd_real", 53, -20, 20, 5);
   d += run<gds_real, float, 2>("gds_real", 24, 0, 20);
-  d += run<gts_real, float, 3>("gts_real", 24, 10, 20);
-  d += run<gqs_real, float, 4>("gqs_real", 24, 20, 30);
+  d += run<gts_real, float, 3>("gts_real", 24, 10, 20, 5);
+  d += run<gqs_real, float, 4>("gqs_real", 24, 20, 30, 5);
   printf("%s\n", d ? "FAIL" : "all bitwise identical to the host (dtq_proved.h)");
   return d ? 1 : 0;
 }

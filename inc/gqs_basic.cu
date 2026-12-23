@@ -825,8 +825,12 @@ gqs_real fma_div(const gqs_real &a, const gqs_real &b)
 
 	q3 = r.x / b.x;
 
-	renorm(q0, q1, q2, q3);
-
+	/* branch-free renormalisation: 3 bottom-up TwoSum sweeps over (q0..q3) */
+	for (int p = 0; p < 3; p++) {
+		q2 = two_sum(q2, q3, q3);
+		q1 = two_sum(q1, q2, q2);
+		q0 = two_sum(q0, q1, q1);
+	}
 	return make_qs(q0, q1, q2, q3);
 }
 

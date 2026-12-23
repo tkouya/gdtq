@@ -510,7 +510,12 @@ gts_real fma_div(const gts_real &a, const gts_real &b)
 
 	q2 = r.x / b.x;
 
-	return make_ts_renorm(q0, q1, q2, 0.0f);
+	/* branch-free renormalisation: 2 bottom-up TwoSum sweeps over (q0,q1,q2) */
+	for (int p = 0; p < 2; p++) {
+		q1 = two_sum(q1, q2, q2);
+		q0 = two_sum(q0, q1, q1);
+	}
+	return make_ts(q0, q1, q2);
 }
 
 __device__

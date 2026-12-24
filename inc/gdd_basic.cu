@@ -382,6 +382,17 @@ gdd_real operator/(const gdd_real &a, const gdd_real &b)
 /* double-double / double */
 __device__
 gdd_real operator/(const gdd_real &a, double b) {
+#ifndef GDTQ_LEGACY_MIXED
+	/* two quotient digits (rocq/DivDWQ2.v, 28 u^2, output premise H) with the zero word of the
+	   divisor folded; same as dtq dd_real / double, ds_real / float */
+	const double a_[2] = {a.x, a.y};
+	double q1, q2, r[2];
+	q1 = a.x / b;
+	dtq_mixed::rem<double, 2, 1>::f(&b, q1, a_, r);
+	q2 = (r[0] + r[1]) / b;
+	q1 = quick_two_sum(q1, q2, q2);
+	return make_dd(q1, q2);
+#else
 
 	double q1, q2;
 	double p1, p2;
@@ -403,6 +414,7 @@ gdd_real operator/(const gdd_real &a, double b) {
 	r.x = quick_two_sum(q1, q2, r.y);
 
 	return r;
+#endif
 }
 
 

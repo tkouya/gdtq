@@ -140,8 +140,11 @@ void renorm( gqd_real &x, double &e) {
 __host__ __device__
 gqd_real operator+(const gqd_real &a, double b) {
 #ifndef GDTQ_LEGACY_MIXED
-	/* branch-free: promoted to the machine-proved full-precision operation */
-	return a + make_qd(b);
+	/* the proved full operation on the promoted operand, zeros folded (bit for bit = a + make_qd(b)) */
+	const double a_[4] = {a.x, a.y, a.z, a.w};
+	double z[4];
+	dtq_proved::acc_add4_b1<double>(a_, &b, z);
+	return make_qd(z[0], z[1], z[2], z[3]);
 #else
         double c0, c1, c2, c3;
         double e;
@@ -334,8 +337,11 @@ gqd_real mul_pwr2(const gqd_real &a, double b) {
 gqd_real operator*(const gqd_real &a, double b)
 {
 #ifndef GDTQ_LEGACY_MIXED
-	/* branch-free: promoted to the machine-proved full-precision operation */
-	return a * make_qd(b);
+	/* the proved full operation on the promoted operand, zeros folded (bit for bit = a * make_qd(b)) */
+	const double a_[4] = {a.x, a.y, a.z, a.w};
+	double z[4];
+	dtq_proved::mul4_b1<double>(a_, &b, z);
+	return make_qd(z[0], z[1], z[2], z[3]);
 #else
         double p0, p1, p2, p3;
         double q0, q1, q2;
@@ -497,8 +503,11 @@ gqd_real operator*(const gqd_real &a, const gqd_real &b) {
 gqd_real sqr(const gqd_real &a) 
 {
 #ifndef GDTQ_LEGACY_MIXED
-	/* branch-free: promoted to the machine-proved full-precision operation */
-	return a * a;
+	/* the proved full operation on the promoted operand, zeros folded (bit for bit = a * a) */
+	const double a_[4] = {a.x, a.y, a.z, a.w};
+	double z[4];
+	dtq_proved::sqr4<double>(a_, z);
+	return make_qd(z[0], z[1], z[2], z[3]);
 #else
 	double p0, p1, p2, p3, p4, p5;
 	double q0, q1, q2, q3;
@@ -876,7 +885,15 @@ gqd_real operator/(double a, const gqd_real &b)
 __device__
 gqd_real operator/( const gqd_real &a, double b )
 {
+#ifndef GDTQ_LEGACY_MIXED
+	/* the proved division on the promoted divisor, zeros folded (bit for bit = a / make_qd(b)) */
+	const double a_[4] = {a.x, a.y, a.z, a.w};
+	double z[4];
+	dtq_mixed::div_kp1<double, 4, 1>(a_, &b, z);
+	return make_qd(z[0], z[1], z[2], z[3]);
+#else
 	return a/make_qd(b);
+#endif
 }
 
 /********** Miscellaneous **********/

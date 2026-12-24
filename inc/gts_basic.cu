@@ -46,8 +46,11 @@ __host__ __device__
 gts_real operator+(const gts_real &a, float b)
 {
 #ifndef GDTQ_LEGACY_MIXED
-	/* branch-free: promoted to the machine-proved full-precision operation */
-	return a + make_ts(b);
+	/* the proved full operation on the promoted operand, zeros folded (bit for bit = a + make_ts(b)) */
+	const float a_[3] = {a.x, a.y, a.z};
+	float z[3];
+	dtq_proved::acc_add3_b1<float>(a_, &b, z);
+	return make_ts(z[0], z[1], z[2]);
 #else
 	float c0, c1, c2, e;
 	c0 = two_sum(a.x, b, e);
@@ -181,8 +184,11 @@ __device__
 gts_real operator*(const gts_real &a, float b)
 {
 #ifndef GDTQ_LEGACY_MIXED
-	/* branch-free: promoted to the machine-proved full-precision operation */
-	return a * make_ts(b);
+	/* the proved full operation on the promoted operand, zeros folded (bit for bit = a * make_ts(b)) */
+	const float a_[3] = {a.x, a.y, a.z};
+	float z[3];
+	dtq_proved::mul3_b1<float>(a_, &b, z);
+	return make_ts(z[0], z[1], z[2]);
 #else
 	float p0, p1, p2;
 	float q0, q1;
@@ -307,8 +313,11 @@ __device__
 gts_real sqr(const gts_real &a)
 {
 #ifndef GDTQ_LEGACY_MIXED
-	/* branch-free: promoted to the machine-proved full-precision operation */
-	return a * a;
+	/* the proved full operation on the promoted operand, zeros folded (bit for bit = a * a) */
+	const float a_[3] = {a.x, a.y, a.z};
+	float z[3];
+	dtq_proved::sqr3<float>(a_, z);
+	return make_ts(z[0], z[1], z[2]);
 #else
 	float p00, e00, p01, e01, p11;
 	float s0, s1, s2, s3, t;
@@ -548,8 +557,11 @@ __device__
 gts_real operator/(const gts_real &a, float b)
 {
 #ifndef GDTQ_LEGACY_MIXED
-	/* branch-free: promoted to the machine-proved full-precision operation */
-	return a / make_ts(b);
+	/* the proved division on the promoted divisor, zeros folded (bit for bit = a / make_ts(b)) */
+	const float a_[3] = {a.x, a.y, a.z};
+	float z[3];
+	dtq_mixed::div_k<float, 3>(a_, b, z);
+	return make_ts(z[0], z[1], z[2]);
 #else
 	float q0, q1, q2, q3;
 	gts_real r;

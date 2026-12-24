@@ -140,8 +140,11 @@ void renorm( gqs_real &x, float &e) {
 __host__ __device__
 gqs_real operator+(const gqs_real &a, float b) {
 #ifndef GDTQ_LEGACY_MIXED
-	/* branch-free: promoted to the machine-proved full-precision operation */
-	return a + make_qs(b);
+	/* the proved full operation on the promoted operand, zeros folded (bit for bit = a + make_qs(b)) */
+	const float a_[4] = {a.x, a.y, a.z, a.w};
+	float z[4];
+	dtq_proved::acc_add4_b1<float>(a_, &b, z);
+	return make_qs(z[0], z[1], z[2], z[3]);
 #else
         float c0, c1, c2, c3;
         float e;
@@ -334,8 +337,11 @@ gqs_real mul_pwr2(const gqs_real &a, float b) {
 gqs_real operator*(const gqs_real &a, float b)
 {
 #ifndef GDTQ_LEGACY_MIXED
-	/* branch-free: promoted to the machine-proved full-precision operation */
-	return a * make_qs(b);
+	/* the proved full operation on the promoted operand, zeros folded (bit for bit = a * make_qs(b)) */
+	const float a_[4] = {a.x, a.y, a.z, a.w};
+	float z[4];
+	dtq_proved::mul4_b1<float>(a_, &b, z);
+	return make_qs(z[0], z[1], z[2], z[3]);
 #else
         float p0, p1, p2, p3;
         float q0, q1, q2;
@@ -497,8 +503,11 @@ gqs_real operator*(const gqs_real &a, const gqs_real &b) {
 gqs_real sqr(const gqs_real &a) 
 {
 #ifndef GDTQ_LEGACY_MIXED
-	/* branch-free: promoted to the machine-proved full-precision operation */
-	return a * a;
+	/* the proved full operation on the promoted operand, zeros folded (bit for bit = a * a) */
+	const float a_[4] = {a.x, a.y, a.z, a.w};
+	float z[4];
+	dtq_proved::sqr4<float>(a_, z);
+	return make_qs(z[0], z[1], z[2], z[3]);
 #else
 	float p0, p1, p2, p3, p4, p5;
 	float q0, q1, q2, q3;
@@ -871,7 +880,15 @@ gqs_real operator/(float a, const gqs_real &b)
 __device__
 gqs_real operator/( const gqs_real &a, float b )
 {
+#ifndef GDTQ_LEGACY_MIXED
+	/* the proved division on the promoted divisor, zeros folded (bit for bit = a / make_qs(b)) */
+	const float a_[4] = {a.x, a.y, a.z, a.w};
+	float z[4];
+	dtq_mixed::div_k<float, 4>(a_, b, z);
+	return make_qs(z[0], z[1], z[2], z[3]);
+#else
 	return a/make_qs(b);
+#endif
 }
 
 /********** Miscellaneous **********/

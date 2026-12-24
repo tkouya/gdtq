@@ -10,6 +10,7 @@
 /* Float-overload Two-Sum / Two-Prod helpers must come before the
  * type-specific headers, since they reference these helpers. */
 #include "dtq_proved.h"
+#include "dtq_mixed.h"
 #include "inline_s.cuh"
 #include "common_s.cuh"
 

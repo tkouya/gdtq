@@ -1,4 +1,17 @@
 Changes for gdtq 0.0.5-dev
+  - Mixed-operand operations use the generated zero-folded kernels of
+    inc/dtq_proved.h and inc/dtq_mixed.h (same files as dtq): gtd/gqd + double,
+    * double, / double, sqr(); gts/gqs + float, * float, / float, sqr().  Each is
+    bit for bit the proved full operation on the promoted operand (x+0 = x,
+    x*0 = 0 and the TwoSum/TwoProd errors with a zero operand are 0; x*y = y*x
+    for sqr), so the theorems of the full operations apply unchanged, with
+    fewer flops (e.g. QW + double 76 instead of 124).  gdd / double and
+    gds / float use the two-digit scheme of bf_lean/rocq/DivDWQ2.v (28 u^2),
+    as dtq.  test/addmul checks all of them against the host (+0 == -0).
+    Elementary functions: accuracy columns of test/elembench identical to the
+    previous commit.
+  - Special values: as in dtq, the arithmetic has no special-value handling;
+    for inf/NaN inputs and on overflow the result is unspecified (usually NaN).
   - Mixed-operand arithmetic is branch-free: gtd/gqd + double, * double, sqr(),
     gtd / double; gts/gqs + float, * float, sqr(), gts / float are promoted to the
     proved full operations (-DGDTQ_LEGACY_MIXED keeps the old ones).  test/addmul

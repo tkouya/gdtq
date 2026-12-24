@@ -566,5 +566,591 @@ template <class T> DTQ_PV_INLINE void fmad4(const T *a, T q, const T *c, T *z) {
   z[3] = z3;
 }
 
+/* Accurate add, b with 1 nonzero word(s).  Proved in rocq/DDAddMul.v: dd_add_rel.
+   Generated from the Rocq definitions (spec "dwadd", 13 flops after folding the zeros b[1..1] = 0 (not read); 20 unfolded). */
+template <class T> DTQ_PV_INLINE void acc_add2_b1(const T *a, const T *b, T *z) {
+  T g1e; const T g1 = two_sum(a[0], b[0], g1e);
+  T g3e; const T g3 = fast_two_sum(g1, a[1], g3e);
+  const T g5 = g1e + g3e;
+  T z1; const T z0 = fast_two_sum(g3, g5, z1);
+  z[0] = z0;
+  z[1] = z1;
+}
+
+/* mul, b with 1 nonzero word(s).  Proved in rocq/DDAddMul.v: dd_mul_error9.
+   Generated from the Rocq definitions (spec "dwmul", 7 flops after folding the zeros b[1..1] = 0 (not read); 9 unfolded). */
+template <class T> DTQ_PV_INLINE void mul2_b1(const T *a, const T *b, T *z) {
+  T e00; const T p00 = two_prod(a[0], b[0], e00);
+  const T p10 = pv_mul(a[1], b[0]);
+  const T mm = e00 + p10;
+  T z1; const T z0 = fast_two_sum(p00, mm, z1);
+  z[0] = z0;
+  z[1] = z1;
+}
+
+/* FMA z = x*(q,0..) + c, x with 1 nonzero word(s) (division remainder).  Proved in rocq/DWFMA.v.
+   Generated from the Rocq definitions (spec "dwfma", 13 flops after folding the zeros a[1..1] = 0, b[1..1] = 0 (not read); 17 unfolded). */
+template <class T> DTQ_PV_INLINE void fma2_x1q(const T *a, const T *b, const T *c, T *z) {
+  T E00; const T P00 = two_prod(a[0], b[0], E00);
+  const T v = E00 + c[1];
+  T t; const T s = two_sum(P00, c[0], t);
+  const T tp = t + v;
+  T z1; const T z0 = fast_two_sum(s, tp, z1);
+  z[0] = z0;
+  z[1] = z1;
+}
+
+/* square a*a.  Proved in rocq/DDAddMul.v: dd_mul_error9.
+   Generated from the Rocq definitions (spec "dwmul", 8 flops for b = a (squaring; symmetric products shared); 9 unfolded). */
+template <class T> DTQ_PV_INLINE void sqr2(const T *a, T *z) {
+  T e00; const T p00 = two_prod(a[0], a[0], e00);
+  const T p01 = pv_mul(a[0], a[1]);
+  const T ms = p01 + p01;
+  const T mm = e00 + ms;
+  T z1; const T z0 = fast_two_sum(p00, mm, z1);
+  z[0] = z0;
+  z[1] = z1;
+}
+
+/* Accurate add, b with 1 nonzero word(s).  Proved in rocq/TWAddCur.v: tw_cur_rel.
+   Generated from the Rocq definitions (spec "twaddcur", 43 flops after folding the zeros b[1..2] = 0 (not read); 63 unfolded). */
+template <class T> DTQ_PV_INLINE void acc_add3_b1(const T *a, const T *b, T *z) {
+  T t0; const T s0 = two_sum(a[0], b[0], t0);
+  T q; const T p = fast_two_sum(s0, a[1], q);
+  T x; const T P = fast_two_sum(p, a[2], x);
+  T z_2; const T y = two_sum(t0, q, z_2);
+  T d5; const T c5 = two_sum(z_2, x, d5);
+  T c6; const T b6 = two_sum(y, c5, c6);
+  T b7; const T z0 = fast_two_sum(P, b6, b7);
+  const T c7 = c6 + d5;
+  T z2; const T z1 = fast_two_sum(b7, c7, z2);
+  T ce1; const T n0 = fast_two_sum(z0, z1, ce1);
+  T n2; const T n1 = fast_two_sum(ce1, z2, n2);
+  z[0] = n0;
+  z[1] = n1;
+  z[2] = n2;
+}
+
+/* mul, b with 1 nonzero word(s).  Proved in rocq/TDMul.v: tw_mulc_error36.
+   Generated from the Rocq definitions (spec "twmulcur", 28 flops after folding the zeros b[1..2] = 0 (not read); 42 unfolded). */
+template <class T> DTQ_PV_INLINE void mul3_b1(const T *a, const T *b, T *z) {
+  T e00; const T p00 = two_prod(a[0], b[0], e00);
+  T e10; const T p10 = two_prod(a[1], b[0], e10);
+  const T i0 = pv_mul(a[2], b[0]);
+  T c2; const T mb2 = two_sum(e00, p10, c2);
+  T b3; const T a3 = fast_two_sum(p00, mb2, b3);
+  const T e3 = e10 + i0;
+  const T c4 = c2 + e3;
+  T c5; const T b5 = fast_two_sum(b3, c4, c5);
+  T b6; const T z0 = fast_two_sum(a3, b5, b6);
+  T z2; const T z1 = fast_two_sum(b6, c5, z2);
+  T n1; const T n0 = fast_two_sum(z0, z1, n1);
+  z[0] = n0;
+  z[1] = n1;
+  z[2] = z2;
+}
+
+/* FMA z = x*(q,0..) + c, x with 1 nonzero word(s) (division remainder).  Proved in rocq/TWFMA.v.
+   Generated from the Rocq definitions (spec "twfma", 46 flops after folding the zeros a[1..2] = 0, b[1..2] = 0 (not read); 72 unfolded). */
+template <class T> DTQ_PV_INLINE void fma3_x1q(const T *a, const T *b, const T *c, T *z) {
+  T E00; const T P00 = two_prod(a[0], b[0], E00);
+  T q3; const T A = two_sum(E00, c[1], q3);
+  const T G = c[2] + q3;
+  T r; const T B = two_sum(P00, c[0], r);
+  T m2p; const T m1 = two_sum(r, A, m2p);
+  const T m2 = m2p + G;
+  T w1; const T w0 = fast_two_sum(B, m1, w1);
+  T w2; const T v1 = two_sum(w1, m2, w2);
+  T v2; const T w0p = two_sum(w0, v1, v2);
+  T u2; const T u1 = fast_two_sum(v2, w2, u2);
+  T t1; const T z0 = fast_two_sum(w0p, u1, t1);
+  T z2; const T z1 = fast_two_sum(t1, u2, z2);
+  z[0] = z0;
+  z[1] = z1;
+  z[2] = z2;
+}
+
+/* Accurate add, b with 2 nonzero word(s).  Proved in rocq/TWAddCur.v: tw_cur_rel.
+   Generated from the Rocq definitions (spec "twaddcur", 56 flops after folding the zeros b[2..2] = 0 (not read); 63 unfolded). */
+template <class T> DTQ_PV_INLINE void acc_add3_b2(const T *a, const T *b, T *z) {
+  T t0; const T s0 = two_sum(a[0], b[0], t0);
+  T t1; const T s1 = two_sum(a[1], b[1], t1);
+  T q; const T p = fast_two_sum(s0, s1, q);
+  T w; const T v = two_sum(t1, a[2], w);
+  T x; const T P = fast_two_sum(p, v, x);
+  T z_2; const T y = two_sum(t0, q, z_2);
+  const T c4 = z_2 + w;
+  T d5; const T c5 = two_sum(c4, x, d5);
+  T c6; const T b6 = two_sum(y, c5, c6);
+  T b7; const T z0 = fast_two_sum(P, b6, b7);
+  const T c7 = c6 + d5;
+  T z2; const T z1 = fast_two_sum(b7, c7, z2);
+  T ce1; const T n0 = fast_two_sum(z0, z1, ce1);
+  T n2; const T n1 = fast_two_sum(ce1, z2, n2);
+  z[0] = n0;
+  z[1] = n1;
+  z[2] = n2;
+}
+
+/* mul, b with 2 nonzero word(s).  Proved in rocq/TDMul.v: tw_mulc_error36.
+   Generated from the Rocq definitions (spec "twmulcur", 40 flops after folding the zeros b[2..2] = 0 (not read); 42 unfolded). */
+template <class T> DTQ_PV_INLINE void mul3_b2(const T *a, const T *b, T *z) {
+  T e00; const T p00 = two_prod(a[0], b[0], e00);
+  T e01; const T p01 = two_prod(a[0], b[1], e01);
+  T e10; const T p10 = two_prod(a[1], b[0], e10);
+  const T h0 = pv_mul(a[1], b[1]);
+  const T i0 = pv_mul(a[2], b[0]);
+  T d1; const T c1 = two_sum(p01, p10, d1);
+  const T e1 = e01 + e10;
+  T c2; const T mb2 = two_sum(e00, c1, c2);
+  const T g2 = i0 + h0;
+  T b3; const T a3 = fast_two_sum(p00, mb2, b3);
+  const T c3 = c2 + d1;
+  const T e3 = e1 + g2;
+  const T c4 = c3 + e3;
+  T c5; const T b5 = fast_two_sum(b3, c4, c5);
+  T b6; const T z0 = fast_two_sum(a3, b5, b6);
+  T z2; const T z1 = fast_two_sum(b6, c5, z2);
+  T n1; const T n0 = fast_two_sum(z0, z1, n1);
+  z[0] = n0;
+  z[1] = n1;
+  z[2] = z2;
+}
+
+/* FMA z = x*(q,0..) + c, x with 2 nonzero word(s) (division remainder).  Proved in rocq/TWFMA.v.
+   Generated from the Rocq definitions (spec "twfma", 56 flops after folding the zeros a[2..2] = 0, b[1..2] = 0 (not read); 72 unfolded). */
+template <class T> DTQ_PV_INLINE void fma3_x2q(const T *a, const T *b, const T *c, T *z) {
+  T E00; const T P00 = two_prod(a[0], b[0], E00);
+  T E10; const T P10 = two_prod(a[1], b[0], E10);
+  const T G0 = E10 + c[2];
+  T q2; const T A2 = two_sum(P10, E00, q2);
+  T q3; const T A = two_sum(A2, c[1], q3);
+  const T Q = q2 + q3;
+  const T G = G0 + Q;
+  T r; const T B = two_sum(P00, c[0], r);
+  T m2p; const T m1 = two_sum(r, A, m2p);
+  const T m2 = m2p + G;
+  T w1; const T w0 = fast_two_sum(B, m1, w1);
+  T w2; const T v1 = two_sum(w1, m2, w2);
+  T v2; const T w0p = two_sum(w0, v1, v2);
+  T u2; const T u1 = fast_two_sum(v2, w2, u2);
+  T t1; const T z0 = fast_two_sum(w0p, u1, t1);
+  T z2; const T z1 = fast_two_sum(t1, u2, z2);
+  z[0] = z0;
+  z[1] = z1;
+  z[2] = z2;
+}
+
+/* square a*a.  Proved in rocq/TDMul.v: tw_mulc_error36.
+   Generated from the Rocq definitions (spec "twmulcur", 39 flops for b = a (squaring; symmetric products shared); 42 unfolded). */
+template <class T> DTQ_PV_INLINE void sqr3(const T *a, T *z) {
+  T e00; const T p00 = two_prod(a[0], a[0], e00);
+  T e01; const T p01 = two_prod(a[0], a[1], e01);
+  const T g0 = pv_mul(a[0], a[2]);
+  const T h0 = pv_mul(a[1], a[1]);
+  T d1; const T c1 = two_sum(p01, p01, d1);
+  const T e1 = e01 + e01;
+  const T g1 = g0 + g0;
+  T c2; const T mb2 = two_sum(e00, c1, c2);
+  const T g2 = g1 + h0;
+  T b3; const T a3 = fast_two_sum(p00, mb2, b3);
+  const T c3 = c2 + d1;
+  const T e3 = e1 + g2;
+  const T c4 = c3 + e3;
+  T c5; const T b5 = fast_two_sum(b3, c4, c5);
+  T b6; const T z0 = fast_two_sum(a3, b5, b6);
+  T z2; const T z1 = fast_two_sum(b6, c5, z2);
+  T n1; const T n0 = fast_two_sum(z0, z1, n1);
+  z[0] = n0;
+  z[1] = n1;
+  z[2] = z2;
+}
+
+/* Accurate add, b with 1 nonzero word(s).  Proved in rocq/QWAddCur.v: qw_cur_rel_half.
+   Generated from the Rocq definitions (spec "add444", 76 flops after folding the zeros b[1..3] = 0 (not read); 124 unfolded). */
+template <class T> DTQ_PV_INLINE void acc_add4_b1(const T *a, const T *b, T *z) {
+  T t0; const T s0 = two_sum(a[0], b[0], t0);
+  T q; const T p = fast_two_sum(s0, a[1], q);
+  T d3; const T c3 = fast_two_sum(q, a[2], d3);
+  T c4; const T a4 = fast_two_sum(p, c3, c4);
+  T e4; const T d4 = fast_two_sum(d3, a[3], e4);
+  T d5; const T b5 = two_sum(t0, d4, d5);
+  T e6; const T d6 = two_sum(d5, e4, e6);
+  T c17; const T b17 = two_sum(b5, c4, c17);
+  T b19; const T a19 = fast_two_sum(a4, b17, b19);
+  T d20; const T c20 = two_sum(c17, d6, d20);
+  T c22; const T b22 = fast_two_sum(b19, c20, c22);
+  T e23; const T d23 = two_sum(d20, e6, e23);
+  T b24; const T a24 = fast_two_sum(a19, b22, b24);
+  T d25; const T c25 = fast_two_sum(c22, d23, d25);
+  T c26; const T b26 = fast_two_sum(b24, c25, c26);
+  const T d27 = d25 + e23;
+  T b28; const T a28 = fast_two_sum(a24, b26, b28);
+  T d29; const T c29 = fast_two_sum(c26, d27, d29);
+  T c30; const T b30 = fast_two_sum(b28, c29, c30);
+  T d31; const T c31 = fast_two_sum(c30, d29, d31);
+  z[0] = a28;
+  z[1] = b30;
+  z[2] = c31;
+  z[3] = d31;
+}
+
+/* mul, b with 1 nonzero word(s).  Proved in rocq/QWMulCur.v: qw_mulc_error116.
+   Generated from the Rocq definitions (spec "qwmulcur", 79 flops after folding the zeros b[1..3] = 0 (not read); 124 unfolded). */
+template <class T> DTQ_PV_INLINE void mul4_b1(const T *a, const T *b, T *z) {
+  T e00; const T p00 = two_prod(a[0], b[0], e00);
+  T e10; const T p10 = two_prod(a[1], b[0], e10);
+  T e20; const T p20 = two_prod(a[2], b[0], e20);
+  const T q0 = pv_mul(a[3], b[0]);
+  T c2; const T qb2 = two_sum(e00, p10, c2);
+  T g3; const T e3 = two_sum(e10, p20, g3);
+  const T f3 = e20 + q0;
+  T nb3; const T na3 = fast_two_sum(p00, qb2, nb3);
+  T e4; const T c4 = two_sum(c2, e3, e4);
+  const T f4 = f3 + g3;
+  T d6; const T c6 = two_sum(c4, e4, d6);
+  T c7; const T b7 = two_sum(nb3, c6, c7);
+  const T d7 = d6 + f4;
+  T b8; const T a8 = fast_two_sum(na3, b7, b8);
+  T d8; const T c8 = two_sum(c7, d7, d8);
+  T c9; const T b9 = two_sum(b8, c8, c9);
+  T d10; const T c10 = fast_two_sum(c9, d8, d10);
+  T tB; const T tA = fast_two_sum(a8, b9, tB);
+  T tC; const T tBp = fast_two_sum(tB, c10, tC);
+  T tD; const T tCp = fast_two_sum(tC, d10, tD);
+  T tB2; const T z0 = fast_two_sum(tA, tBp, tB2);
+  T tC2; const T z1 = fast_two_sum(tB2, tCp, tC2);
+  T z3; const T z2 = fast_two_sum(tC2, tD, z3);
+  z[0] = z0;
+  z[1] = z1;
+  z[2] = z2;
+  z[3] = z3;
+}
+
+/* FMA z = x*(q,0..) + c, x with 1 nonzero word(s) (division remainder).  Proved in rocq/QWFMA.v.
+   Generated from the Rocq definitions (spec "qwfma", 94 flops after folding the zeros a[1..3] = 0, b[1..3] = 0 (not read); 176 unfolded). */
+template <class T> DTQ_PV_INLINE void fma4_x1q(const T *a, const T *b, const T *c, T *z) {
+  T E00; const T P00 = two_prod(a[0], b[0], E00);
+  T r; const T B = two_sum(P00, c[0], r);
+  T f3; const T A1c = two_sum(E00, c[1], f3);
+  T f4; const T A1 = two_sum(A1c, r, f4);
+  T g8; const T A2g = two_sum(c[2], f3, g8);
+  T g9; const T A2 = two_sum(A2g, f4, g9);
+  const T h5 = g8 + g9;
+  const T A3 = c[3] + h5;
+  T e1a; const T w0a = fast_two_sum(B, A1, e1a);
+  T e2a; const T w1a = two_sum(e1a, A2, e2a);
+  T w3a; const T w2a = two_sum(e2a, A3, w3a);
+  T e1b; const T w0b = two_sum(w0a, w1a, e1b);
+  T e2b; const T w1b = two_sum(e1b, w2a, e2b);
+  T w3b; const T w2b = fast_two_sum(e2b, w3a, w3b);
+  T e1c; const T w0c = two_sum(w0b, w1b, e1c);
+  T e2c; const T w1c = fast_two_sum(e1c, w2b, e2c);
+  T w3c; const T w2c = fast_two_sum(e2c, w3b, w3c);
+  T e1d; const T w0d = fast_two_sum(w0c, w1c, e1d);
+  T e2d; const T w1d = fast_two_sum(e1d, w2c, e2d);
+  T w3d; const T w2d = fast_two_sum(e2d, w3c, w3d);
+  T e1e; const T z0 = fast_two_sum(w0d, w1d, e1e);
+  T e2e; const T z1 = fast_two_sum(e1e, w2d, e2e);
+  T z3; const T z2 = fast_two_sum(e2e, w3d, z3);
+  z[0] = z0;
+  z[1] = z1;
+  z[2] = z2;
+  z[3] = z3;
+}
+
+/* Accurate add, b with 2 nonzero word(s).  Proved in rocq/QWAddCur.v: qw_cur_rel_half.
+   Generated from the Rocq definitions (spec "add444", 95 flops after folding the zeros b[2..3] = 0 (not read); 124 unfolded). */
+template <class T> DTQ_PV_INLINE void acc_add4_b2(const T *a, const T *b, T *z) {
+  T t0; const T s0 = two_sum(a[0], b[0], t0);
+  T t1; const T s1 = two_sum(a[1], b[1], t1);
+  T q; const T p = fast_two_sum(s0, s1, q);
+  T w; const T v = two_sum(t1, a[2], w);
+  T d3; const T c3 = fast_two_sum(q, v, d3);
+  T f3; const T e3 = two_sum(w, a[3], f3);
+  T c4; const T a4 = fast_two_sum(p, c3, c4);
+  T e4; const T d4 = fast_two_sum(d3, e3, e4);
+  T d5; const T b5 = two_sum(t0, d4, d5);
+  const T e5 = e4 + f3;
+  T e6; const T d6 = two_sum(d5, e5, e6);
+  T c17; const T b17 = two_sum(b5, c4, c17);
+  T b19; const T a19 = fast_two_sum(a4, b17, b19);
+  T d20; const T c20 = two_sum(c17, d6, d20);
+  T c22; const T b22 = fast_two_sum(b19, c20, c22);
+  T e23; const T d23 = two_sum(d20, e6, e23);
+  T b24; const T a24 = fast_two_sum(a19, b22, b24);
+  T d25; const T c25 = fast_two_sum(c22, d23, d25);
+  T c26; const T b26 = fast_two_sum(b24, c25, c26);
+  const T d27 = d25 + e23;
+  T b28; const T a28 = fast_two_sum(a24, b26, b28);
+  T d29; const T c29 = fast_two_sum(c26, d27, d29);
+  T c30; const T b30 = fast_two_sum(b28, c29, c30);
+  T d31; const T c31 = fast_two_sum(c30, d29, d31);
+  z[0] = a28;
+  z[1] = b30;
+  z[2] = c31;
+  z[3] = d31;
+}
+
+/* mul, b with 2 nonzero word(s).  Proved in rocq/QWMulCur.v: qw_mulc_error116.
+   Generated from the Rocq definitions (spec "qwmulcur", 110 flops after folding the zeros b[2..3] = 0 (not read); 124 unfolded). */
+template <class T> DTQ_PV_INLINE void mul4_b2(const T *a, const T *b, T *z) {
+  T e00; const T p00 = two_prod(a[0], b[0], e00);
+  T e01; const T p01 = two_prod(a[0], b[1], e01);
+  T e10; const T p10 = two_prod(a[1], b[0], e10);
+  T e11; const T p11 = two_prod(a[1], b[1], e11);
+  T e20; const T p20 = two_prod(a[2], b[0], e20);
+  const T o0 = pv_mul(a[2], b[1]);
+  const T q0 = pv_mul(a[3], b[0]);
+  T d1; const T c1 = two_sum(p01, p10, d1);
+  T ef1; const T ee1 = two_sum(e01, e10, ef1);
+  T c2; const T qb2 = two_sum(e00, c1, c2);
+  T h2; const T e2 = two_sum(ee1, p11, h2);
+  const T f2 = ef1 + e20;
+  const T m2 = q0 + o0;
+  T g3; const T e3 = two_sum(e2, p20, g3);
+  const T f3 = f2 + m2;
+  const T h3 = h2 + e11;
+  T nb3; const T na3 = fast_two_sum(p00, qb2, nb3);
+  T d3; const T c3 = fast_two_sum(c2, d1, d3);
+  T e4; const T c4 = two_sum(c3, e3, e4);
+  const T d4 = d3 + h3;
+  const T f4 = f3 + g3;
+  const T d5 = d4 + e4;
+  T d6; const T c6 = two_sum(c4, d5, d6);
+  T c7; const T b7 = two_sum(nb3, c6, c7);
+  const T d7 = d6 + f4;
+  T b8; const T a8 = fast_two_sum(na3, b7, b8);
+  T d8; const T c8 = two_sum(c7, d7, d8);
+  T c9; const T b9 = two_sum(b8, c8, c9);
+  T d10; const T c10 = fast_two_sum(c9, d8, d10);
+  T tB; const T tA = fast_two_sum(a8, b9, tB);
+  T tC; const T tBp = fast_two_sum(tB, c10, tC);
+  T tD; const T tCp = fast_two_sum(tC, d10, tD);
+  T tB2; const T z0 = fast_two_sum(tA, tBp, tB2);
+  T tC2; const T z1 = fast_two_sum(tB2, tCp, tC2);
+  T z3; const T z2 = fast_two_sum(tC2, tD, z3);
+  z[0] = z0;
+  z[1] = z1;
+  z[2] = z2;
+  z[3] = z3;
+}
+
+/* FMA z = x*(q,0..) + c, x with 2 nonzero word(s) (division remainder).  Proved in rocq/QWFMA.v.
+   Generated from the Rocq definitions (spec "qwfma", 116 flops after folding the zeros a[2..3] = 0, b[1..3] = 0 (not read); 176 unfolded). */
+template <class T> DTQ_PV_INLINE void fma4_x2q(const T *a, const T *b, const T *c, T *z) {
+  T E00; const T P00 = two_prod(a[0], b[0], E00);
+  T E10; const T P10 = two_prod(a[1], b[0], E10);
+  T r; const T B = two_sum(P00, c[0], r);
+  T f2; const T A1b = two_sum(P10, E00, f2);
+  T f3; const T A1c = two_sum(A1b, c[1], f3);
+  T f4; const T A1 = two_sum(A1c, r, f4);
+  T g5; const T A2d = two_sum(E10, c[2], g5);
+  T g7; const T A2f = two_sum(A2d, f2, g7);
+  T g8; const T A2g = two_sum(A2f, f3, g8);
+  T g9; const T A2 = two_sum(A2g, f4, g9);
+  const T h5 = g8 + g9;
+  const T h6 = g7 + h5;
+  const T h8 = h6 + g5;
+  const T A3 = c[3] + h8;
+  T e1a; const T w0a = fast_two_sum(B, A1, e1a);
+  T e2a; const T w1a = two_sum(e1a, A2, e2a);
+  T w3a; const T w2a = two_sum(e2a, A3, w3a);
+  T e1b; const T w0b = two_sum(w0a, w1a, e1b);
+  T e2b; const T w1b = two_sum(e1b, w2a, e2b);
+  T w3b; const T w2b = fast_two_sum(e2b, w3a, w3b);
+  T e1c; const T w0c = two_sum(w0b, w1b, e1c);
+  T e2c; const T w1c = fast_two_sum(e1c, w2b, e2c);
+  T w3c; const T w2c = fast_two_sum(e2c, w3b, w3c);
+  T e1d; const T w0d = fast_two_sum(w0c, w1c, e1d);
+  T e2d; const T w1d = fast_two_sum(e1d, w2c, e2d);
+  T w3d; const T w2d = fast_two_sum(e2d, w3c, w3d);
+  T e1e; const T z0 = fast_two_sum(w0d, w1d, e1e);
+  T e2e; const T z1 = fast_two_sum(e1e, w2d, e2e);
+  T z3; const T z2 = fast_two_sum(e2e, w3d, z3);
+  z[0] = z0;
+  z[1] = z1;
+  z[2] = z2;
+  z[3] = z3;
+}
+
+/* Accurate add, b with 3 nonzero word(s).  Proved in rocq/QWAddCur.v: qw_cur_rel_half.
+   Generated from the Rocq definitions (spec "add444", 117 flops after folding the zeros b[3..3] = 0 (not read); 124 unfolded). */
+template <class T> DTQ_PV_INLINE void acc_add4_b3(const T *a, const T *b, T *z) {
+  T t0; const T s0 = two_sum(a[0], b[0], t0);
+  T t1; const T s1 = two_sum(a[1], b[1], t1);
+  T t2; const T s2 = two_sum(a[2], b[2], t2);
+  T q; const T p = fast_two_sum(s0, s1, q);
+  T w; const T v = two_sum(t1, s2, w);
+  T g; const T f = two_sum(t2, a[3], g);
+  T g3; const T b3p = two_sum(t0, g, g3);
+  T d3; const T c3 = fast_two_sum(q, v, d3);
+  T f3; const T e3 = two_sum(w, f, f3);
+  T c4; const T a4 = fast_two_sum(p, c3, c4);
+  T e4; const T d4 = fast_two_sum(d3, e3, e4);
+  T d5; const T b5 = two_sum(b3p, d4, d5);
+  const T e5 = e4 + f3;
+  T e6; const T d6 = two_sum(d5, e5, e6);
+  T g15; const T c15 = fast_two_sum(c4, g3, g15);
+  T c17; const T b17 = two_sum(b5, c15, c17);
+  T b19; const T a19 = fast_two_sum(a4, b17, b19);
+  T d20; const T c20 = two_sum(c17, d6, d20);
+  const T e21 = e6 + g15;
+  T c22; const T b22 = fast_two_sum(b19, c20, c22);
+  T e23; const T d23 = two_sum(d20, e21, e23);
+  T b24; const T a24 = fast_two_sum(a19, b22, b24);
+  T d25; const T c25 = fast_two_sum(c22, d23, d25);
+  T c26; const T b26 = fast_two_sum(b24, c25, c26);
+  const T d27 = d25 + e23;
+  T b28; const T a28 = fast_two_sum(a24, b26, b28);
+  T d29; const T c29 = fast_two_sum(c26, d27, d29);
+  T c30; const T b30 = fast_two_sum(b28, c29, c30);
+  T d31; const T c31 = fast_two_sum(c30, d29, d31);
+  z[0] = a28;
+  z[1] = b30;
+  z[2] = c31;
+  z[3] = d31;
+}
+
+/* mul, b with 3 nonzero word(s).  Proved in rocq/QWMulCur.v: qw_mulc_error116.
+   Generated from the Rocq definitions (spec "qwmulcur", 122 flops after folding the zeros b[3..3] = 0 (not read); 124 unfolded). */
+template <class T> DTQ_PV_INLINE void mul4_b3(const T *a, const T *b, T *z) {
+  T e00; const T p00 = two_prod(a[0], b[0], e00);
+  T e01; const T p01 = two_prod(a[0], b[1], e01);
+  T e10; const T p10 = two_prod(a[1], b[0], e10);
+  T e02; const T p02 = two_prod(a[0], b[2], e02);
+  T e11; const T p11 = two_prod(a[1], b[1], e11);
+  T e20; const T p20 = two_prod(a[2], b[0], e20);
+  const T n0 = pv_mul(a[1], b[2]);
+  const T o0 = pv_mul(a[2], b[1]);
+  const T q0 = pv_mul(a[3], b[0]);
+  T d1; const T c1 = two_sum(p01, p10, d1);
+  T ef1; const T ee1 = two_sum(e01, e10, ef1);
+  T i1; const T g1 = two_sum(p02, p20, i1);
+  const T j1 = e02 + e20;
+  const T n1 = n0 + o0;
+  T c2; const T qb2 = two_sum(e00, c1, c2);
+  T h2; const T e2 = two_sum(ee1, p11, h2);
+  const T f2 = ef1 + j1;
+  const T i2 = i1 + e11;
+  const T m2 = q0 + n1;
+  T g3; const T e3 = two_sum(e2, g1, g3);
+  const T f3 = f2 + m2;
+  const T h3 = h2 + i2;
+  T nb3; const T na3 = fast_two_sum(p00, qb2, nb3);
+  T d3; const T c3 = fast_two_sum(c2, d1, d3);
+  T e4; const T c4 = two_sum(c3, e3, e4);
+  const T d4 = d3 + h3;
+  const T f4 = f3 + g3;
+  const T d5 = d4 + e4;
+  T d6; const T c6 = two_sum(c4, d5, d6);
+  T c7; const T b7 = two_sum(nb3, c6, c7);
+  const T d7 = d6 + f4;
+  T b8; const T a8 = fast_two_sum(na3, b7, b8);
+  T d8; const T c8 = two_sum(c7, d7, d8);
+  T c9; const T b9 = two_sum(b8, c8, c9);
+  T d10; const T c10 = fast_two_sum(c9, d8, d10);
+  T tB; const T tA = fast_two_sum(a8, b9, tB);
+  T tC; const T tBp = fast_two_sum(tB, c10, tC);
+  T tD; const T tCp = fast_two_sum(tC, d10, tD);
+  T tB2; const T z0 = fast_two_sum(tA, tBp, tB2);
+  T tC2; const T z1 = fast_two_sum(tB2, tCp, tC2);
+  T z3; const T z2 = fast_two_sum(tC2, tD, z3);
+  z[0] = z0;
+  z[1] = z1;
+  z[2] = z2;
+  z[3] = z3;
+}
+
+/* FMA z = x*(q,0..) + c, x with 3 nonzero word(s) (division remainder).  Proved in rocq/QWFMA.v.
+   Generated from the Rocq definitions (spec "qwfma", 126 flops after folding the zeros a[3..3] = 0, b[1..3] = 0 (not read); 176 unfolded). */
+template <class T> DTQ_PV_INLINE void fma4_x3q(const T *a, const T *b, const T *c, T *z) {
+  T E00; const T P00 = two_prod(a[0], b[0], E00);
+  T E10; const T P10 = two_prod(a[1], b[0], E10);
+  T E20; const T P20 = two_prod(a[2], b[0], E20);
+  T r; const T B = two_sum(P00, c[0], r);
+  T f2; const T A1b = two_sum(P10, E00, f2);
+  T f3; const T A1c = two_sum(A1b, c[1], f3);
+  T f4; const T A1 = two_sum(A1c, r, f4);
+  T g3; const T A2c = two_sum(P20, E10, g3);
+  T g5; const T A2d = two_sum(A2c, c[2], g5);
+  T g7; const T A2f = two_sum(A2d, f2, g7);
+  T g8; const T A2g = two_sum(A2f, f3, g8);
+  T g9; const T A2 = two_sum(A2g, f4, g9);
+  const T s4 = E20 + c[3];
+  const T h5 = g8 + g9;
+  const T h6 = g7 + h5;
+  const T h7 = g3 + h6;
+  const T h8 = h7 + g5;
+  const T A3 = s4 + h8;
+  T e1a; const T w0a = fast_two_sum(B, A1, e1a);
+  T e2a; const T w1a = two_sum(e1a, A2, e2a);
+  T w3a; const T w2a = two_sum(e2a, A3, w3a);
+  T e1b; const T w0b = two_sum(w0a, w1a, e1b);
+  T e2b; const T w1b = two_sum(e1b, w2a, e2b);
+  T w3b; const T w2b = fast_two_sum(e2b, w3a, w3b);
+  T e1c; const T w0c = two_sum(w0b, w1b, e1c);
+  T e2c; const T w1c = fast_two_sum(e1c, w2b, e2c);
+  T w3c; const T w2c = fast_two_sum(e2c, w3b, w3c);
+  T e1d; const T w0d = fast_two_sum(w0c, w1c, e1d);
+  T e2d; const T w1d = fast_two_sum(e1d, w2c, e2d);
+  T w3d; const T w2d = fast_two_sum(e2d, w3c, w3d);
+  T e1e; const T z0 = fast_two_sum(w0d, w1d, e1e);
+  T e2e; const T z1 = fast_two_sum(e1e, w2d, e2e);
+  T z3; const T z2 = fast_two_sum(e2e, w3d, z3);
+  z[0] = z0;
+  z[1] = z1;
+  z[2] = z2;
+  z[3] = z3;
+}
+
+/* square a*a.  Proved in rocq/QWMulCur.v: qw_mulc_error116.
+   Generated from the Rocq definitions (spec "qwmulcur", 118 flops for b = a (squaring; symmetric products shared); 124 unfolded). */
+template <class T> DTQ_PV_INLINE void sqr4(const T *a, T *z) {
+  T e00; const T p00 = two_prod(a[0], a[0], e00);
+  T e01; const T p01 = two_prod(a[0], a[1], e01);
+  T e02; const T p02 = two_prod(a[0], a[2], e02);
+  T e11; const T p11 = two_prod(a[1], a[1], e11);
+  const T m0 = pv_mul(a[0], a[3]);
+  const T n0 = pv_mul(a[1], a[2]);
+  T d1; const T c1 = two_sum(p01, p01, d1);
+  T ef1; const T ee1 = two_sum(e01, e01, ef1);
+  T i1; const T g1 = two_sum(p02, p02, i1);
+  const T j1 = e02 + e02;
+  const T m1 = m0 + m0;
+  const T n1 = n0 + n0;
+  T c2; const T qb2 = two_sum(e00, c1, c2);
+  T h2; const T e2 = two_sum(ee1, p11, h2);
+  const T f2 = ef1 + j1;
+  const T i2 = i1 + e11;
+  const T m2 = m1 + n1;
+  T g3; const T e3 = two_sum(e2, g1, g3);
+  const T f3 = f2 + m2;
+  const T h3 = h2 + i2;
+  T nb3; const T na3 = fast_two_sum(p00, qb2, nb3);
+  T d3; const T c3 = fast_two_sum(c2, d1, d3);
+  T e4; const T c4 = two_sum(c3, e3, e4);
+  const T d4 = d3 + h3;
+  const T f4 = f3 + g3;
+  const T d5 = d4 + e4;
+  T d6; const T c6 = two_sum(c4, d5, d6);
+  T c7; const T b7 = two_sum(nb3, c6, c7);
+  const T d7 = d6 + f4;
+  T b8; const T a8 = fast_two_sum(na3, b7, b8);
+  T d8; const T c8 = two_sum(c7, d7, d8);
+  T c9; const T b9 = two_sum(b8, c8, c9);
+  T d10; const T c10 = fast_two_sum(c9, d8, d10);
+  T tB; const T tA = fast_two_sum(a8, b9, tB);
+  T tC; const T tBp = fast_two_sum(tB, c10, tC);
+  T tD; const T tCp = fast_two_sum(tC, d10, tD);
+  T tB2; const T z0 = fast_two_sum(tA, tBp, tB2);
+  T tC2; const T z1 = fast_two_sum(tB2, tCp, tC2);
+  T z3; const T z2 = fast_two_sum(tC2, tD, z3);
+  z[0] = z0;
+  z[1] = z1;
+  z[2] = z2;
+  z[3] = z3;
+}
+
 } /* namespace dtq_proved */
 #endif /* DTQ_PROVED_H */

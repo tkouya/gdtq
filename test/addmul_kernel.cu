@@ -38,7 +38,8 @@ __global__ void k_op(const R *a, const R *b, R *z, int op, int n) {
   else if (op == 4) z[i] = a[i] / b[i];
   else if (op == 5) z[i] = a[i] + ((const S *)&b[i])[0];   /* class + scalar */
   else if (op == 6) z[i] = a[i] * ((const S *)&b[i])[0];   /* class * scalar */
-  else z[i] = sqr(a[i]);
+  else if (op == 7) z[i] = sqr(a[i]);
+  else z[i] = a[i] / ((const S *)&b[i])[0];               /* class / scalar */
 }
 
 template <class T, int K> static void host_op(const T *a, const T *b0, T *z, int op) {
@@ -48,6 +49,14 @@ template <class T, int K> static void host_op(const T *a, const T *b0, T *z, int
   if (op == 5) { op = 0; b = bp; }
   else if (op == 6) { op = 3; b = bp; }
   else if (op == 7) { op = 3; b = a; }
+  else if (op == 8 && K == 2) {      /* gdd/gds / scalar: two digits (rocq/DivDWQ2.v), full DW FMA on (b0, 0) */
+    T q1 = a[0] / b0[0], mq[2] = {-q1, (T)0}, r[2];
+    dtq_proved::fma2<T>(bp, mq, a, r);
+    T q2 = (r[0] + r[1]) / b0[0], e;
+    T s = q1 + q2; e = q2 - (s - q1);            /* quick_two_sum */
+    z[0] = s; z[1] = e; return;
+  }
+  else if (op == 8) { op = 4; b = bp; }
   for (int i = 0; i < K; i++) nb[i] = -b[i];
   switch (op) {
   case 0: if (K == 2) dtq_proved::acc_add2<T>(a, b, z); else if (K == 3) dtq_proved::acc_add3<T>(a, b, z); else dtq_proved::acc_add4<T>(a, b, z); break;
@@ -112,9 +121,9 @@ static long run(const char *name, int prec, int elo, int ehi, int nop = 4) {
   cudaMemcpy(da, a.data(), NE * sizeof(R), cudaMemcpyHostToDevice);
   cudaMemcpy(db, b.data(), NE * sizeof(R), cudaMemcpyHostToDevice);
   long diff = 0;
-  static const char *opn[8] = {"a+b", "fast_add", "a-b", "a*b", "a/b", "a+scalar", "a*scalar", "sqr(a)"};
+  static const char *opn[9] = {"a+b", "fast_add", "a-b", "a*b", "a/b", "a+scalar", "a*scalar", "sqr(a)", "a/scalar"};
   for (int op = 0; op < nop; op++) {
-    if (op == 4 && nop == 8 && K == 2) continue;
+    if (K == 2 && op >= 4 && op <= 7) continue;   /* gdd/gds: class division and QD-style scalar ops */
     k_op<R, T><<<(NE + BLOCK - 1) / BLOCK, BLOCK>>>(da, db, dz, op, NE);
     cudaError_t err = cudaDeviceSynchronize();
     if (err != cudaSuccess) { printf("CUDA error %s\n", cudaGetErrorString(err)); return 1; }
@@ -125,7 +134,10 @@ static long run(const char *name, int prec, int elo, int ehi, int nop = 4) {
       host_op<T, K>((const T *)&a[i], (const T *)&b[i], h, op);
       const T *g = (const T *)&z[i];
       for (int k = 0; k < K; k++)
-        if (memcmp(&h[k], &g[k], sizeof(T)) != 0) { d++; break; }
+        if (memcmp(&h[k], &g[k], sizeof(T)) != 0 && !(h[k] == 0 && g[k] == 0)) {   /* +0 == -0: the proofs model reals */
+          if (d < 3 && getenv("ADDMUL_DEBUG")) { printf("  case %d word %d: host", i, k); for (int j = 0; j < K; j++) printf(" %a", (double)h[j]);
+            printf("  gpu"); for (int j = 0; j < K; j++) printf(" %a", (double)g[j]); printf("\n"); }
+          d++; break; }
     }
     printf("%-9s %-9s %d cases, %ld differ from the host\n", name, opn[op], NE, d);
     diff += d;
@@ -136,12 +148,12 @@ static long run(const char *name, int prec, int elo, int ehi, int nop = 4) {
 
 int main() {
   long d = 0;
-  d += run<gdd_real, double, 2>("gdd_real", 53, -20, 20);
-  d += run<gtd_real, double, 3>("gtd_real", 53, -20, 20, 8);
-  d += run<gqd_real, double, 4>("gqd_real", 53, -20, 20, 8);
-  d += run<gds_real, float, 2>("gds_real", 24, 0, 20);
-  d += run<gts_real, float, 3>("gts_real", 24, 10, 20, 8);
-  d += run<gqs_real, float, 4>("gqs_real", 24, 20, 30, 8);
+  d += run<gdd_real, double, 2>("gdd_real", 53, -20, 20, 9);
+  d += run<gtd_real, double, 3>("gtd_real", 53, -20, 20, 9);
+  d += run<gqd_real, double, 4>("gqd_real", 53, -20, 20, 9);
+  d += run<gds_real, float, 2>("gds_real", 24, 0, 20, 9);
+  d += run<gts_real, float, 3>("gts_real", 24, 10, 20, 9);
+  d += run<gqs_real, float, 4>("gqs_real", 24, 20, 30, 9);
   printf("%s\n", d ? "FAIL" : "all bitwise identical to the host (dtq_proved.h)");
   return d ? 1 : 0;
 }

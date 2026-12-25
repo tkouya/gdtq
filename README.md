@@ -259,6 +259,13 @@ shared with dtq, and protected against nvcc's FMA contraction.
 `test/addmul` checks that the GPU results are bitwise identical to the
 host.  -DDTQ_LEGACY_ADDMUL restores the 0.0.4 routines.
 
+**Fast or Accurate:** for speed, use `fma(a, b, c)` for products and
+sums of products, and `fast_add` where no cancellation can occur.  The
+default `+`/`-` stay Accurate, so that differences of nearly equal values keep
+their relative accuracy.  `-DDTQ_FAST_ADD` (off by default; define it for
+the whole build) makes the DW (gdd_real / gds_real) `+`/`-` Fast;
+then a - b has no error bound relative to |a-b| under cancellation.  See NEWS.
+
 -----------------------------------------------------------------------
 Fused multiply-add (new in 0.0.3)
 -----------------------------------------------------------------------

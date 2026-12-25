@@ -73,13 +73,26 @@ gdd_real operator+(const gdd_real &a, const gdd_real &b)
 
 #define GQD_IEEE_ADD
 
+/* DTQ_FAST_ADD: define it for the WHOLE build (library and user code) to make
+   the DW operator+ / operator- use the Fast network (fast_add2, 11 flops,
+   |err| <= 4u^2(|a|+|b|)) instead of Accurate (acc_add2, 20 flops, 8u^2|a+b|).
+   Off by default: under cancellation the Fast result has no bound relative to
+   |a+b|.  Ball classes call acc_add2 directly and are not affected. */
+#ifndef DTQ_DW_ADD_KERNEL
+#ifdef DTQ_FAST_ADD
+#define DTQ_DW_ADD_KERNEL dtq_proved::fast_add2
+#else
+#define DTQ_DW_ADD_KERNEL dtq_proved::acc_add2
+#endif
+#endif
+
 __device__
 gdd_real operator-(const gdd_real &a, const gdd_real &b) 
 {
 #ifndef DTQ_LEGACY_ADDMUL
 	const double a_[2] = {a.x, a.y}, b_[2] = {-b.x, -b.y};
 	double z[2];
-	dtq_proved::acc_add2<double>(a_, b_, z);
+	DTQ_DW_ADD_KERNEL<double>(a_, b_, z);
 	return make_dd(z[0], z[1]);
 #else
 #ifndef GQD_IEEE_ADD // appended by T.Kouya 2015-07-06

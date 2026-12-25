@@ -59,9 +59,9 @@ template <class T, int K> static void host_op(const T *a, const T *b0, T *z, int
   else if (op == 8) { op = 4; b = bp; }
   for (int i = 0; i < K; i++) nb[i] = -b[i];
   switch (op) {
-  case 0: if (K == 2) dtq_proved::acc_add2<T>(a, b, z); else if (K == 3) dtq_proved::acc_add3<T>(a, b, z); else dtq_proved::acc_add4<T>(a, b, z); break;
+  case 0: if (K == 2) DTQ_DW_ADD_KERNEL<T>(a, b, z); else if (K == 3) dtq_proved::acc_add3<T>(a, b, z); else dtq_proved::acc_add4<T>(a, b, z); break;
   case 1: if (K == 2) dtq_proved::fast_add2<T>(a, b, z); else if (K == 3) dtq_proved::fast_add3<T>(a, b, z); else dtq_proved::fast_add4<T>(a, b, z); break;
-  case 2: if (K == 2) dtq_proved::acc_add2<T>(a, nb, z); else if (K == 3) dtq_proved::acc_add3<T>(a, nb, z); else dtq_proved::acc_add4<T>(a, nb, z); break;
+  case 2: if (K == 2) DTQ_DW_ADD_KERNEL<T>(a, nb, z); else if (K == 3) dtq_proved::acc_add3<T>(a, nb, z); else dtq_proved::acc_add4<T>(a, nb, z); break;
   case 3: if (K == 2) dtq_proved::mul2<T>(a, b, z); else if (K == 3) dtq_proved::mul3<T>(a, b, z); else dtq_proved::mul4<T>(a, b, z); break;
   default:
     if (sizeof(T) == 8) { dtq_proved::divk<T, K>(a, b, z); break; }

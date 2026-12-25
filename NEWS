@@ -1,4 +1,20 @@
 Changes for gdtq 0.0.5-dev
+  - -DDTQ_FAST_ADD (off by default) makes the DW (gdd_real / gds_real)
+    operator+ / operator- the Fast network (fast_add2: 11 instead of 20 flops,
+    4 u^2 (|a|+|b|)). Define it for the WHOLE build (every compilation unit).
+    Under cancellation (a ~ -b) the Fast result has no bound relative to
+    |a+b|: dtq's addmul_test (same kernels, bitwise) measured up to 2.8e20 u^2
+    |a+b| for the binary64 class (and 1.9e10 for the binary32 class), always
+    within 4 u^2 (|a|+|b|).  TW/QW and the ball classes are not affected (the
+    ball classes call the Accurate kernel directly). Recommended use: products
+    and sums of products by fma() (its bound is also |xy|+|c|-relative, but
+    the product error is |ab|-relative anyway, so dot products lose no
+    accuracy: measured); plain sums and differences of stored values by the
+    Accurate operator+; fast_add() only where no cancellation can occur.
+    test/addmul passes in both modes (it compares with the matching host
+    kernel; with the host reference fixed to Accurate, Fast mode gives 10,000
+    to 39,000 differing results out of 200,000 for each of gdd/gds + and -, so
+    the switch takes effect).
   - Mixed-operand operations use the generated zero-folded kernels of
     inc/dtq_proved.h and inc/dtq_mixed.h (same files as dtq): gtd/gqd + double,
     * double, / double, sqr(); gts/gqs + float, * float, / float, sqr().  Each is

@@ -36,13 +36,26 @@ gds_real sloppy_add(const gds_real &a, const gds_real &b)
 	return make_ds(s, e);
 }
 
+/* DTQ_FAST_ADD: define it for the WHOLE build (library and user code) to make
+   the DW operator+ / operator- use the Fast network (fast_add2, 11 flops,
+   |err| <= 4u^2(|a|+|b|)) instead of Accurate (acc_add2, 20 flops, 8u^2|a+b|).
+   Off by default: under cancellation the Fast result has no bound relative to
+   |a+b|.  Ball classes call acc_add2 directly and are not affected. */
+#ifndef DTQ_DW_ADD_KERNEL
+#ifdef DTQ_FAST_ADD
+#define DTQ_DW_ADD_KERNEL dtq_proved::fast_add2
+#else
+#define DTQ_DW_ADD_KERNEL dtq_proved::acc_add2
+#endif
+#endif
+
 __inline__ __host__ __device__
 gds_real operator+(const gds_real &a, const gds_real &b) 
 {
 #ifndef DTQ_LEGACY_ADDMUL
 	const float a_[2] = {a.x, a.y}, b_[2] = {b.x, b.y};
 	float z[2];
-	dtq_proved::acc_add2<float>(a_, b_, z);
+	DTQ_DW_ADD_KERNEL<float>(a_, b_, z);
 	return make_ds(z[0], z[1]);
 #else
 	return sloppy_add(a, b);

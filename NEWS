@@ -1,4 +1,7 @@
-Changes for gdtq 0.0.5-dev
+Changes for gdtq 0.0.5
+  - The Rocq/Flocq proofs of the arithmetic (shared with dtq) and the scripts
+    to re-check them are published separately:
+    https://github.com/tkouya/dtq-proofs (release dtq-0.0.5).
   - -DDTQ_FAST_ADD (off by default) makes the DW (gdd_real / gds_real)
     operator+ / operator- the Fast network (fast_add2: 11 instead of 20 flops,
     4 u^2 (|a|+|b|)). Define it for the WHOLE build (every compilation unit).

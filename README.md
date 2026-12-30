@@ -247,7 +247,7 @@ error bounds and output non-overlap (|z_{i+1}| <= ulp(z_i)/2) are
 machine-proved in Rocq/Flocq; `fast_add(a, b)` / `fast_sub(a, b)` give the
 Fast version of the addition.
 
-    a + b, a - b  (QW: add444) DW 20 / TW 63 / QW 124 flops,
+    a + b, a - b  (Accurate)  DW 20 / TW 63 (add333) / QW 124 (add444) flops,
                               8 u^2 / 48 u^3 / 770 u^4 |a+b|
     fast_add(a, b) (Fast)     DW 11 / TW 45 / QW 100 flops,
                               4 u^2 / 8 u^3 / 25 u^4 (|a|+|b|)
